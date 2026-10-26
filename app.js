@@ -4679,8 +4679,14 @@ function toggleDlSettings() {
   if(el.style.display!=='none') loadDlSettings();
 }
 
+// Місцева дата, а не UTC: toISOString() повертає дату за Гринвічем, і
+// в Україні з півночі до 2–3 ранку «сьогодні» лишалося ще вчорашнім —
+// модульний тиждень вмикався й вимикався на кілька годин пізніше.
 function _todayYmd() {
-  return new Date().toISOString().slice(0,10);
+  var d = new Date();
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
 }
 
 function _isModuleWeekActive() {
@@ -4695,6 +4701,35 @@ function _isModuleWeekActive() {
 function _isModuleDeadline(d) {
   var name = String((d && d.name) || '');
   return /(модул|module|мкр)/i.test(name);
+}
+
+// Межі модульного тижня в секундах. Дати в налаштуваннях задають саме
+// ці межі; якщо їх немає, а режим увімкнено вручну, тижнем вважаємо
+// найближчі сім днів.
+function _moduleWeekRange() {
+  if(_moduleWeekStart && _moduleWeekEnd) {
+    return [
+      new Date(_moduleWeekStart + 'T00:00:00').getTime() / 1000,
+      new Date(_moduleWeekEnd + 'T23:59:59').getTime() / 1000
+    ];
+  }
+  if(_moduleWeekManual) {
+    var now = Date.now() / 1000;
+    return [now, now + 7 * 86400];
+  }
+  return null;
+}
+
+// Раніше в модульний тиждень наверх піднімалося все, що має в назві
+// «модуль», — разом із модулями на груднень і січень, хоча дати тижня
+// стояли 26–31 жовтня: дати лише вмикали режим, а не обмежували, що
+// він зачіпає. Тепер піднімаються тільки модулі з терміном у межах тижня.
+function _isModuleDeadlineInWeek(d) {
+  if(!_isModuleWeekActive() || !_isModuleDeadline(d)) return false;
+  var range = _moduleWeekRange();
+  if(!range) return false;
+  var due = getEffectiveDue(d) || d.due || 0;
+  return due >= range[0] && due <= range[1];
 }
 
 function _getDeadlinePriority(id) {
@@ -4782,7 +4817,7 @@ function _getPlannerSource() {
     if(priority === 'high') score += 3;
     if(priority === 'low') score -= 1.5;
     if(focus) score += 3.5;
-    if(module) score += _isModuleWeekActive() ? 3 : 1.25;
+    if(_isModuleDeadlineInWeek(d)) score += 3;
     return Object.assign({}, d, { due: due, diff: diff, _priority: priority, _focus: focus, _module: module, _score: score });
   }).sort(function(a,b){
     if(b._score !== a._score) return b._score - a._score;
@@ -4832,7 +4867,9 @@ function _getDeadlineSortScore(d) {
   var priority = _getDeadlinePriority(d.id);
   if(priority === 'high') score += 4;
   if(priority === 'low') score -= 2;
-  if(_isModuleDeadline(d)) score += _isModuleWeekActive() ? 3 : 1;
+  // Поза модульним тижнем модулі сортуються за датою, як усе інше:
+  // постійна надбавка тягнула їх угору навіть тоді, коли режим вимкнений.
+  if(_isModuleDeadlineInWeek(d)) score += 3;
   if(diff <= 86400) score += 4;
   else if(diff <= 3*86400) score += 2;
   return score;
@@ -9648,7 +9685,6 @@ renderDl = function(list, el) {
       : (hasUrl ? ' onclick="openSafeUrl(this.dataset.url)" data-url="'+escHtml(d.url)+'"' : '');
     const priority = _getDeadlinePriority(sid);
     const isFocused = _isDeadlineFocused(sid);
-    const isModule = _isModuleDeadline(d);
     let tag = '';
     if(d.submitted==='submitted') tag='<span class="tag g">✅ Здано</span>';
     else if(d.submitted==='draft') tag='<span class="tag y">📝 Чернетка</span>';
@@ -9665,7 +9701,7 @@ renderDl = function(list, el) {
       isFocused ? '<span class="tag y">Фокус</span>' : '',
       priority === 'high' ? '<span class="tag r">Важливо</span>' : '',
       priority === 'low' ? '<span class="tag">Пізніше</span>' : '',
-      isModule && _isModuleWeekActive() ? '<span class="tag y">Модуль</span>' : ''
+      _isModuleDeadlineInWeek(d) ? '<span class="tag y">Модуль</span>' : ''
     ].filter(Boolean).join('');
 
     // Override-badge

@@ -3147,59 +3147,137 @@ var UNIHUB_ORIGIN = 'https://unihub.kart.edu.ua';
 var UNIHUB_STORE_KEY = 'sh_unihub_data_v1';
 var _unihubData = { grades: null, week: null, exams: null };
 
+// Версія закладки. Піднімати, коли змінюється її код: StudentHub
+// порівнює й підказує оновити закладку, якщо вона застаріла.
+var UNIHUB_BRIDGE_VERSION = 2;
+
 // Код закладки. Самодостатній: виконується на сторінці UniHub, тож не
 // може спиратися ні на що з цього файлу. Без коментарів усередині — його
 // текст стає адресою закладки.
-function _unihubBridge(TARGET, TARGET_URL) {
+//
+// Одне натискання на будь-якій сторінці UniHub збирає все: журнал оцінок,
+// тиждень із посиланнями й розклад сесії. Потрібні сторінки відкриваються
+// в прихованих вкладених вікнах того ж сайту — це той самий UniHub і та
+// сама сесія, тож вони читаються так само, як відкрита сторінка. Групу
+// для розкладу сесії закладка обирає сама: назву бере з журналу, а її
+// програму й курс — із відкритого списку груп UniHub.
+function _unihubBridge(TARGET, TARGET_URL, VER) {
   if (location.hostname !== 'unihub.kart.edu.ua') {
     alert('Ця закладка працює на сайті UniHub. Відкрий unihub.kart.edu.ua і натисни її там.');
     return;
   }
-  var txt = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
-  var nums = function (td) {
-    return [].map.call(td ? td.querySelectorAll('.badge') : [], txt)
-      .filter(function (s) { return /^\d+([.,]\d+)?$/.test(s); });
-  };
-  var capped = function (td) {
-    var els = td ? td.querySelectorAll('*') : [];
-    for (var i = 0; i < els.length; i++) {
-      if (els[i].children.length) continue;
-      var m = txt(els[i]).match(/^(\d+(?:[.,]\d+)?)\s*\/\s*60$/);
-      if (m) return m[1];
-    }
-    return '';
-  };
-  var selTxt = function (s) { return s && s.options[s.selectedIndex] ? s.options[s.selectedIndex].text.trim() : ''; };
-  var main = document.querySelector('main') || document.body;
-  var path = location.pathname;
-  var payload = { v: 1, at: Date.now(), kind: '', meta: {}, items: [] };
+  if (window.__shBridgeBusy) return;
+  window.__shBridgeBusy = true;
 
-  if (path.indexOf('/student/grades') === 0) {
-    payload.kind = 'grades';
+  var txt = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var selTxt = function (s) { return s && s.options[s.selectedIndex] ? s.options[s.selectedIndex].text.trim() : ''; };
+  var waitFor = async function (fn, ms) {
+    var t0 = Date.now();
+    while (Date.now() - t0 < ms) { var v = fn(); if (v) return v; await sleep(250); }
+    return null;
+  };
+
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;top:14px;right:14px;z-index:2147483647;width:290px;padding:14px 16px;border-radius:14px;background:#0f0f1e;color:#eeeef5;font:13px/1.55 system-ui,-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.55);border:1px solid #2a2a44;';
+  document.body.appendChild(box);
+  var labels = { grades: 'Оцінки', week: 'Розклад тижня', exams: 'Сесія' };
+  var state = { grades: '…', week: '…', exams: '…' };
+  var foot = 'Збираю дані з UniHub…';
+  var draw = function () {
+    box.textContent = '';
+    var h = document.createElement('div');
+    h.style.cssText = 'font-weight:700;color:#f0c040;margin-bottom:6px;';
+    h.textContent = 'StudentHub · синхронізація';
+    box.appendChild(h);
+    Object.keys(labels).forEach(function (k) {
+      var r = document.createElement('div');
+      r.textContent = state[k] + '  ' + labels[k];
+      box.appendChild(r);
+    });
+    var f = document.createElement('div');
+    f.style.cssText = 'margin-top:8px;font-size:12px;color:#a0a0c8;';
+    f.textContent = foot;
+    box.appendChild(f);
+  };
+  var finish = function (msg) {
+    foot = msg; draw();
+    window.__shBridgeBusy = false;
+    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 9000);
+  };
+  draw();
+
+  var target = null, pending = null;
+  var post = function () {
+    if (target && pending) { target.postMessage(pending, TARGET); pending = null; }
+  };
+  window.addEventListener('message', function onMsg(e) {
+    if (e.origin !== TARGET || !e.data) return;
+    if (e.data.type === 'unihub-ready' && !target) {
+      target = e.source;
+      target.postMessage({ type: 'unihub-start', v: VER }, TARGET);
+      post();
+    } else if (e.data.type === 'unihub-ok') {
+      window.removeEventListener('message', onMsg);
+      finish('Готово — дані вже в StudentHub. Це повідомлення зникне саме.');
+    }
+  });
+  if (window.opener && !window.opener.closed) {
+    try { window.opener.postMessage({ type: 'unihub-ping' }, TARGET); } catch (e) {}
+  } else {
+    var w = window.open(TARGET_URL + '#unihub-sync', 'studenthub');
+    if (!w) {
+      finish('Браузер не дав відкрити StudentHub. Дозволь спливаючі вікна для unihub.kart.edu.ua і натисни закладку ще раз.');
+      return;
+    }
+  }
+
+  var isLogin = function (d) { return /Вхід у систему/.test(txt(d.querySelector('main') || d.body)); };
+
+  var parseGrades = function (d) {
+    var main = d.querySelector('main') || d.body;
+    var all = txt(main);
+    var nums = function (td) {
+      return [].map.call(td ? td.querySelectorAll('.badge') : [], txt)
+        .filter(function (s) { return /^\d+([.,]\d+)?$/.test(s); });
+    };
+    var capped = function (td) {
+      var els = td ? td.querySelectorAll('*') : [];
+      for (var i = 0; i < els.length; i++) {
+        if (els[i].children.length) continue;
+        var m = txt(els[i]).match(/^(\d+(?:[.,]\d+)?)\s*\/\s*60$/);
+        if (m) return m[1];
+      }
+      return '';
+    };
     var sels = main.querySelectorAll('select');
-    var gm = (main.innerText || '').match(/Група\s+(\S+)/);
-    var am = (main.innerText || '').match(/Середній підсумковий бал:\s*([\d.,]+)/);
-    payload.meta = { group: gm ? gm[1] : '', year: selTxt(sels[0]), semester: selTxt(sels[1]), module: selTxt(sels[2]), average: am ? am[1] : '' };
+    var gm = all.match(/Група\s*(\d{3}-[А-ЯІЇЄҐA-Z]+-[А-ЯІЇЄҐA-Z]+\d{2})/);
+    var am = all.match(/Середній підсумковий бал:\s*([\d.,]+)/);
+    var out = { v: VER, at: Date.now(), kind: 'grades', items: [],
+      meta: { group: gm ? gm[1] : '', year: selTxt(sels[0]), semester: selTxt(sels[1]), module: selTxt(sels[2]), average: am ? am[1] : '' } };
     [].forEach.call(main.querySelectorAll('table tbody tr'), function (tr) {
       var c = tr.children;
       if (c.length < 16) return;
-      payload.items.push({
+      out.items.push({
         subject: txt(c[1]), teachers: txt(c[2]), control: txt(c[3]),
         m1: { marks: nums(c[4]), current: capped(c[4]), mk: txt(c[5]), total: txt(c[6]), ects: txt(c[7]) },
         m2: { marks: nums(c[8]), current: capped(c[8]), mk: txt(c[9]), total: txt(c[10]), ects: txt(c[11]) },
         avg: txt(c[12]), exam: txt(c[13]), final: txt(c[14]), status: txt(c[15])
       });
     });
-  } else if (path.indexOf('/dashboard') === 0) {
-    payload.kind = 'week';
-    payload.meta = { header: txt(main.querySelector('.sw-header')) };
+    return out;
+  };
+
+  var parseWeek = function (d) {
+    var main = d.querySelector('main') || d.body;
+    var out = { v: VER, at: Date.now(), kind: 'week', items: [], meta: { header: txt(main.querySelector('.sw-header')) } };
     [].forEach.call(main.querySelectorAll('.sw-day-column'), function (day) {
       var head = txt(day.querySelector('.sw-day-header'));
       [].forEach.call(day.querySelectorAll('.sw-card-body'), function (card) {
         var t = txt(card.querySelector('.sw-time')).match(/^(\d+)\.?\s*(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/);
         var who = card.querySelector('.sw-meta-person');
         var join = card.querySelector('a.sw-join, a[href*="zoom.us"], a[href*="meet.google"], a[href*="teams.microsoft"]');
-        payload.items.push({
+        out.items.push({
           day: head, num: t ? t[1] : '', start: t ? t[2] : '', end: t ? t[3] : '',
           kind: txt(card.querySelector('.sw-type')), subject: txt(card.querySelector('.sw-subject')),
           teacher: who ? (who.getAttribute('title') || txt(who)) : '',
@@ -3208,58 +3286,133 @@ function _unihubBridge(TARGET, TARGET_URL) {
         });
       });
     });
-  } else if (path.indexOf('/schedules/exam-schedule-group-view') === 0) {
-    payload.kind = 'exams';
-    var es = main.querySelectorAll('select');
-    payload.meta = { group: selTxt(es[3]), semester: selTxt(es[4]) };
+    return out;
+  };
+
+  var parseExams = function (d, group, semester) {
+    var main = d.querySelector('main') || d.body;
+    var out = { v: VER, at: Date.now(), kind: 'exams', items: [], meta: { group: group, semester: semester } };
     [].forEach.call(main.querySelectorAll('h3'), function (h) {
       var card = h.parentElement && h.parentElement.parentElement;
       if (!card) return;
       var when = txt(card.querySelector('[title="Дата проведення"]'));
       if (!when) return;
-      payload.items.push({
+      out.items.push({
         type: txt(card.querySelector('.badge')), subject: txt(h), when: when,
         teacher: txt(card.querySelector('[title="Викладач"]')),
         room: txt(card.querySelector('[title="Аудиторія"]')),
         max: (txt(card.querySelector('[title="Максимальний бал"]')).match(/\d+/) || [''])[0]
       });
     });
-  } else {
-    alert('Відкрий у UniHub «Журнал оцінок здобувача», «Головну» або «Розклад екзаменів групи» і натисни закладку там.');
-    return;
-  }
+    return out;
+  };
 
-  if (!payload.items.length) {
-    alert('На сторінці поки нічого не знайдено. Дочекайся, доки вона завантажиться (а в розкладі сесії обери групу), і натисни закладку ще раз.');
-    return;
-  }
+  var frames = [];
+  var openFrame = function (path, ready, ms) {
+    return new Promise(function (res) {
+      var f = document.createElement('iframe');
+      f.setAttribute('aria-hidden', 'true');
+      f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;border:0;opacity:0;pointer-events:none;';
+      f.src = path;
+      document.body.appendChild(f);
+      frames.push(f);
+      var t0 = Date.now();
+      (function tick() {
+        var d = null;
+        try { d = f.contentDocument; } catch (e) {}
+        if (d && d.body && (isLogin(d) || ready(d))) return res(d);
+        if (Date.now() - t0 > ms) return res(null);
+        setTimeout(tick, 350);
+      })();
+    });
+  };
+  var here = function (p) { return location.pathname.indexOf(p) === 0; };
+  var page = async function (p, ready, ms) {
+    if (here(p) && ready(document)) return document;
+    var d = await openFrame(p, ready, ms);
+    if (!d) throw new Error('timeout');
+    if (isLogin(d)) throw new Error('login');
+    return d;
+  };
 
-  var msg = { source: 'unihub-bridge', payload: payload };
-  var done = false;
-  var target = null;
-  var onMsg = function (e) {
-    if (e.origin !== TARGET || !e.data) return;
-    if (e.data.type === 'unihub-ready' && !done) {
-      done = true;
-      target = e.source;
-      target.postMessage(msg, TARGET);
-    } else if (e.data.type === 'unihub-ok') {
-      window.removeEventListener('message', onMsg);
+  var getExams = async function (groupName) {
+    var groups = await (await fetch('/api/groups', { credentials: 'include' })).json();
+    var g = groups.filter(function (x) { return x.name === groupName; })[0];
+    if (!g) throw new Error('group');
+    var d = await page('/schedules/exam-schedule-group-view', function (dd) { return dd.querySelectorAll('main select').length >= 4; }, 30000);
+    var Ev = (d.defaultView || window).Event;
+    var sel = function (i) { return d.querySelectorAll('main select')[i]; };
+    var setv = function (s, v) { s.value = String(v); s.dispatchEvent(new Ev('change', { bubbles: true })); };
+    var sig = function (s) { return s ? [].map.call(s.options, function (o) { return o.value; }).join(',') : ''; };
+    var has = function (s, v) { return s && [].some.call(s.options, function (o) { return o.value === String(v); }); };
+    var facs = [].map.call(sel(0).options, function (o) { return o.value; }).filter(function (v) { return v && v !== '0'; });
+    var ok = false;
+    for (var i = 0; i < facs.length && !ok; i++) {
+      var before = sig(sel(1));
+      setv(sel(0), facs[i]);
+      await waitFor(function () { return sig(sel(1)) !== before; }, 4000);
+      ok = has(sel(1), g.educationProgramId);
     }
+    if (!ok) throw new Error('faculty');
+    setv(sel(1), g.educationProgramId);
+    if (!await waitFor(function () { return has(sel(2), g.course); }, 5000)) throw new Error('course');
+    setv(sel(2), g.course);
+    if (!await waitFor(function () { return has(sel(3), g.id); }, 6000)) throw new Error('group-select');
+    var month = new Date().getMonth() + 1;
+    var semester = (month >= 2 && month <= 7) ? '2' : '1';
+    if (has(sel(4), semester)) setv(sel(4), semester);
+    setv(sel(3), g.id);
+    await waitFor(function () { return d.querySelector('main [title="Дата проведення"]'); }, 7000);
+    await sleep(600);
+    return parseExams(d, g.name, selTxt(sel(4)));
   };
-  window.addEventListener('message', onMsg);
-  var openHub = function () {
-    var w = window.open(TARGET_URL + '#unihub-sync', 'studenthub');
-    if (!w) alert('Браузер не дав відкрити StudentHub. Дозволь спливаючі вікна для unihub.kart.edu.ua і натисни закладку ще раз.');
+
+  var why = function (e) {
+    var m = String(e && e.message || e);
+    return m === 'login' ? 'потрібен вхід' : m === 'group' ? 'групу не знайдено' : 'не вдалося';
   };
-  if (window.opener && !window.opener.closed) {
-    try { window.opener.postMessage({ type: 'unihub-ping' }, TARGET); } catch (e) {}
+
+  (async function () {
+    var results = [], loginNeeded = false, group = '';
+    try {
+      var gd = await page('/student/grades', function (d) {
+        return d.querySelector('main table tbody tr') || /немає|не знайдено/i.test(txt(d.querySelector('main')));
+      }, 35000);
+      var gr = parseGrades(gd);
+      group = gr.meta.group;
+      if (gr.items.length) { results.push(gr); state.grades = '✓ ' + gr.items.length; }
+      else state.grades = '— порожньо';
+    } catch (e) { state.grades = '✕ ' + why(e); if (String(e.message) === 'login') loginNeeded = true; }
+    draw();
+
+    try {
+      var wd = await page('/dashboard', function (d) { return d.querySelector('.sw-day-column') || d.querySelector('.sw-root'); }, 35000);
+      await sleep(800);
+      var wk = parseWeek(wd);
+      results.push(wk); state.week = '✓ ' + wk.items.length;
+    } catch (e) { state.week = '✕ ' + why(e); if (String(e.message) === 'login') loginNeeded = true; }
+    draw();
+
+    if (group) {
+      try {
+        var ex = await getExams(group);
+        results.push(ex); state.exams = ex.items.length ? '✓ ' + ex.items.length : '— ще не розклали';
+      } catch (e) { state.exams = '✕ ' + why(e); if (String(e.message) === 'login') loginNeeded = true; }
+    } else state.exams = '✕ групу не визначено';
+    draw();
+
+    frames.forEach(function (f) { if (f.parentNode) f.parentNode.removeChild(f); });
+
+    if (loginNeeded && !results.length) { finish('Спершу увійди в UniHub, потім натисни закладку ще раз.'); return; }
+    if (!results.length) { finish('Нічого не вдалося зібрати. Онови сторінку UniHub і спробуй ще раз.'); return; }
+
+    pending = { source: 'unihub-bridge', v: VER, payloads: results };
+    foot = 'Передаю в StudentHub…'; draw();
+    post();
     setTimeout(function () {
-      if (!done) alert('StudentHub не відповів. Відкрий UniHub кнопкою «Відкрити UniHub» на сайті StudentHub і натисни закладку ще раз.');
-    }, 2500);
-  } else {
-    openHub();
-  }
+      if (pending) finish('StudentHub не відповідає. Відкрий StudentHub, натисни там «Синхронізувати з UniHub» і потім знову закладку.');
+    }, 8000);
+  })();
 }
 
 // Текст закладки. Адресу сайту підставляємо з поточної сторінки: на
@@ -3268,8 +3421,15 @@ function _unihubBridge(TARGET, TARGET_URL) {
 function _unihubBookmarkletHref() {
   var src = '(' + _unihubBridge.toString() + ')(' +
     JSON.stringify(location.origin) + ',' +
-    JSON.stringify(location.origin + location.pathname) + ');';
-  return 'javascript:' + encodeURIComponent(src);
+    JSON.stringify(location.origin + location.pathname) + ',' +
+    UNIHUB_BRIDGE_VERSION + ');';
+  // Кодуємо лише те, що справді ламає адресу: «%», «#» (з нього в адресі
+  // починається фрагмент і решта коду відрізалась би) і переноси рядків.
+  // encodeURIComponent перетворював кожну кириллічну літеру на шість
+  // символів, і закладка займала понад 22 тисячі — забагато, щоб
+  // упевнено вставляти її на телефоні.
+  src = src.replace(/\r?\n[ \t]+/g, '\n');
+  return 'javascript:' + src.replace(/%/g, '%25').replace(/#/g, '%23').replace(/\r?\n/g, '%0A');
 }
 
 function _clipStr(s, n) { return String(s == null ? '' : s).slice(0, n || 200); }
@@ -3336,12 +3496,16 @@ function _unihubDoc() {
   return fb.doc(window._db, 'unihubPrivate', String(userData.userid));
 }
 
+// Ім'я поля в документі unihubPrivate. Сирі дані UniHub — з префіксом,
+// бо в тому ж документі лежить і таблиця оцінок (поле gradebook).
+function _unihubField(kind) { return 'uh_' + kind; }
+
 // Окремий документ, а не поле в userSettings: ті налаштування пишуться
 // без merge і стерли б оцінки при першому ж збереженні дедлайнів.
 async function _unihubSaveRemote(kind) {
   if(!window._db || !window._fb || !userData || !userData.userid) return;
   try {
-    var patch = {}; patch[kind] = _unihubData[kind];
+    var patch = {}; patch[_unihubField(kind)] = _unihubData[kind];
     await window._fb.setDoc(_unihubDoc(), patch, { merge: true });
   } catch(e) {
     console.warn('[unihub] не вдалося зберегти в базу (лишається на цьому пристрої):', e && e.code || e);
@@ -3355,7 +3519,8 @@ async function _unihubLoadRemote() {
     var d = (snap && snap.exists()) ? (snap.data() || {}) : {};
     var changed = false;
     ['grades','week','exams'].forEach(function(k){
-      var remote = d[k] && Array.isArray(d[k].items) ? d[k] : null;
+      var raw = d[_unihubField(k)] || d[k];
+      var remote = raw && Array.isArray(raw.items) ? raw : null;
       var local = _unihubData[k];
       if(remote && (!local || (remote.at || 0) > (local.at || 0))) {
         _unihubData[k] = remote; changed = true;
@@ -3365,7 +3530,11 @@ async function _unihubLoadRemote() {
         _unihubSaveRemote(k);
       }
     });
-    if(changed) { _unihubSaveLocal(); _unihubRenderAll(); }
+    if(changed) {
+      _unihubSaveLocal();
+      if(_unihubData.grades && _grLoaded && _grApplyUnihub()) _grFireSave();
+      _unihubRenderAll();
+    }
   } catch(e) {
     console.warn('[unihub] не вдалося прочитати з бази:', e && e.code || e);
   }
@@ -3374,26 +3543,34 @@ async function _unihubLoadRemote() {
 function _unihubAccept(payload) {
   var data = _unihubNormalize(payload);
   if(!data) return null;
-  _unihubSyncStarted = 0;
+  // Порожній журнал не затирає наявний: найчастіше це сторінка, що не
+  // встигла завантажитись, а не справжня відсутність оцінок.
+  if(data.kind === 'grades' && !data.items.length) return null;
   _unihubData[data.kind] = data;
   _unihubSaveLocal();
   _unihubSaveRemote(data.kind);
-  _unihubRenderAll();
-  var what = { grades: 'оцінки', week: 'розклад тижня', exams: 'розклад сесії' }[data.kind];
-  _unihubToast('UniHub: перенесено ' + what + ' — ' + data.items.length + ' записів');
-  _unihubRenderSyncStatus('Готово: перенесено ' + what + ' — ' + data.items.length + ' записів.');
+  if(data.kind === 'grades') {
+    // Оцінки з UniHub лягають у звичайну таблицю, де їх можна правити.
+    // Якщо таблиця ще не завантажена (не ввійшов), підхопимо пізніше.
+    if(_grLoaded || (userData && userData.userid)) {
+      if(!_grLoaded) _grLocalLoad();
+      _grApplyUnihub();
+      _grFireSave();
+      if(typeof renderGradesTable === 'function') renderGradesTable();
+    }
+  }
   return data;
 }
 
 // Дані можуть прийти у щойно відкриту вкладку, де вікна з інструкцією
 // немає, — тоді без цього повідомлення не видно, що щось сталося.
-function _unihubToast(text) {
+function _unihubToast(text, ms) {
   var t = document.createElement('div');
   t.className = 'uhs-toast';
   t.textContent = text;
   document.body.appendChild(t);
-  setTimeout(function(){ t.classList.add('out'); }, 3200);
-  setTimeout(function(){ t.remove(); }, 3800);
+  setTimeout(function(){ t.classList.add('out'); }, ms || 3600);
+  setTimeout(function(){ t.remove(); }, (ms || 3600) + 600);
 }
 
 // Слухаємо лише UniHub. Повідомлення з будь-якого іншого сайту
@@ -3404,11 +3581,30 @@ window.addEventListener('message', function(e){
     try { e.source.postMessage({ type: 'unihub-ready' }, UNIHUB_ORIGIN); } catch(err) {}
     return;
   }
-  if(e.data.source !== 'unihub-bridge') return;
-  var data = _unihubAccept(e.data.payload);
-  if(data) {
-    try { e.source.postMessage({ type: 'unihub-ok', kind: data.kind }, UNIHUB_ORIGIN); } catch(err) {}
+  if(e.data.type === 'unihub-start') {
+    // Закладка вже на зв'язку й збирає дані — це кілька секунд.
+    _unihubSyncStarted = 0;
+    _unihubRenderSyncStatus('Збираю дані в UniHub…');
+    _unihubToast('UniHub: збираю оцінки, тиждень і сесію…', 2600);
+    return;
   }
+  if(e.data.source !== 'unihub-bridge') return;
+  _unihubSyncStarted = 0;
+  var list = Array.isArray(e.data.payloads) ? e.data.payloads.slice(0, 5) : [e.data.payload];
+  var done = list.map(_unihubAccept).filter(Boolean);
+  if(!done.length) return;
+  _unihubRenderAll();
+  try { localStorage.setItem('sh_unihub_bm_installed', '1'); } catch(err) {}
+  var names = { grades: 'оцінки', week: 'тиждень', exams: 'сесія' };
+  var summary = done.map(function(d){ return names[d.kind] + ' (' + d.items.length + ')'; }).join(', ');
+  _unihubToast('UniHub: оновлено — ' + summary);
+  _unihubRenderSyncStatus('Готово: ' + summary + '.');
+  if((e.data.v || 1) < UNIHUB_BRIDGE_VERSION) {
+    // Стара закладка вміє менше (лише одну сторінку за раз). Дані
+    // приймаємо, але підказуємо оновити.
+    setTimeout(function(){ _unihubToast('Закладка застаріла — онови її: «Оцінки» → «Синхронізувати» → «Як встановити».', 5200); }, 4200);
+  }
+  try { e.source.postMessage({ type: 'unihub-ok', kinds: done.map(function(d){ return d.kind; }) }, UNIHUB_ORIGIN); } catch(err) {}
 });
 
 // Сторінку відкрила закладка, бо StudentHub ще не було відкрито:
@@ -3423,14 +3619,15 @@ var _unihubSyncStarted = 0;
   }
   // Деякі браузери (вбудовані в Telegram чи Instagram) відкривають сайт у
   // тій самій вкладці, і зв'язок між вкладками рветься. Мовчати тоді не
-  // можна — інакше незрозуміло, чому нічого не з'явилося.
+  // можна — інакше незрозуміло, чому нічого не з'явилося. Сигнал
+  // «почав збирати» приходить одразу, тож восьми секунд досить.
   setTimeout(function(){
     if(_unihubSyncStarted && Date.now() - _unihubSyncStarted < 60000) {
       _unihubToast(window.opener
-        ? 'Дані з UniHub не дійшли. Натисни закладку ще раз.'
-        : 'Браузер відкрив StudentHub у тій самій вкладці, тож дані не передались. Спробуй у звичайному Chrome чи Safari.');
+        ? 'UniHub не відповів. Перевір, що ти там увійшов, і натисни закладку ще раз.'
+        : 'Браузер відкрив StudentHub у тій самій вкладці, тож дані не передались. Спробуй у звичайному Chrome чи Safari.', 6000);
     }
-  }, 6000);
+  }, 8000);
 })();
 
 _unihubLoadLocal();
@@ -3450,25 +3647,8 @@ function _unihubParseWhen(s) {
   return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime();
 }
 
-function _unihubEctsClass(e) {
-  e = String(e || '').toUpperCase();
-  if(/^[AB]$/.test(e)) return 'good';
-  if(/^[CDE]$/.test(e)) return 'mid';
-  if(/^F/.test(e)) return 'bad';
-  return '';
-}
-
-function _unihubModuleHtml(label, m) {
-  if(!m || (!m.marks.length && !m.current && (!m.total || m.total === '0') && (!m.mk || m.mk === '—'))) return '';
-  var parts = [];
-  if(m.marks.length) parts.push('<span class="uhg-marks">' + m.marks.map(function(x){ return '<b>' + escHtml(x) + '</b>'; }).join('') + '</span>');
-  if(m.current) parts.push('поточні ' + escHtml(m.current) + '/60');
-  if(m.mk && m.mk !== '—') parts.push('МК ' + escHtml(m.mk));
-  if(m.total && m.total !== '0') parts.push('разом <b>' + escHtml(m.total) + '</b>');
-  if(m.ects && m.ects !== '—') parts.push('<span class="uhg-ects ' + _unihubEctsClass(m.ects) + '">' + escHtml(m.ects) + '</span>');
-  return '<div class="uhg-mod"><span class="uhg-mod-label">' + escHtml(label) + '</span>' + parts.join(' · ') + '</div>';
-}
-
+// Над таблицею — лише звідки оцінки й коли оновлені. Самі оцінки тепер у
+// звичайній таблиці, де їх можна правити; окрема картка дублювала б її.
 function renderUnihubGrades() {
   var el = document.getElementById('unihub-grades');
   if(!el) return;
@@ -3476,39 +3656,22 @@ function renderUnihubGrades() {
   if(!g || !g.items.length) {
     el.innerHTML =
       '<div class="uhg-empty">' +
-        '<div><b>Оцінки з UniHub</b><br><span>Журнал із модулями, МК та підсумком семестру — ті самі, що в електронній відомості.</span></div>' +
-        '<button class="btn a" type="button" onclick="openUnihubSync(\'grades\')">Підтягнути з UniHub</button>' +
+        '<div><b>Оцінки з UniHub</b><br><span>Офіційний журнал: модулі, МК, ECTS і підсумок — у цій таблиці, з можливістю правити.</span></div>' +
+        '<button class="btn a" type="button" onclick="openUnihubSync(\'grades\')">Підключити UniHub</button>' +
       '</div>';
     return;
   }
   var m = g.meta || {};
-  var rows = g.items.map(function(x){
-    var fm = String(x.final || '').match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
-    var score = fm ? fm[1] : (x.final || '—');
-    var ects = fm ? fm[2].trim() : '';
-    return '<div class="uhg-row">' +
-      '<div class="uhg-head">' +
-        '<div class="uhg-subj">' + escHtml(x.subject) + '</div>' +
-        '<div class="uhg-final"><b>' + escHtml(score) + '</b>' +
-          (ects ? ' <span class="uhg-ects ' + _unihubEctsClass(ects) + '">' + escHtml(ects) + '</span>' : '') + '</div>' +
-      '</div>' +
-      '<div class="uhg-sub">' + escHtml(x.control || '') + (x.teachers && x.teachers !== '—' ? ' · ' + escHtml(x.teachers) : '') +
-        (x.status ? ' · <span class="uhg-status">' + escHtml(x.status) + '</span>' : '') + '</div>' +
-      _unihubModuleHtml('Модуль 1', x.m1) +
-      _unihubModuleHtml('Модуль 2', x.m2) +
-    '</div>';
-  }).join('');
   el.innerHTML =
-    '<div class="uhg-card">' +
-      '<div class="uhg-top">' +
-        '<div><b>Оцінки з UniHub</b>' +
-          '<div class="uhg-meta">' + escHtml([m.group, m.year, m.semester].filter(Boolean).join(' · ')) +
-            ' · оновлено ' + escHtml(_unihubAgo(g.at)) + '</div></div>' +
-        (m.average ? '<div class="uhg-avg">Середній<br><b>' + escHtml(m.average) + '</b></div>' : '') +
+    '<div class="uhg-bar">' +
+      '<div class="uhg-bar-text"><b>Джерело: UniHub</b> · ' +
+        escHtml([m.group, m.year, m.semester].filter(Boolean).join(' · ')) +
+        ' · оновлено ' + escHtml(_unihubAgo(g.at)) +
+        (m.average ? ' · середній <b>' + escHtml(m.average) + '</b>' : '') +
+        '<div class="uhg-bar-hint">Твої правки позначаються «вручну» й не зникають при оновленні; ↺ повертає число з UniHub. ' +
+        'Семестр ще йде, тож FX тут означає «ще не набрано», а не «не здав».</div>' +
       '</div>' +
-      rows +
-      '<div class="uhg-foot">Бали поточні: семестр ще йде, тож FX тут означає «ще не набрано», а не «не здав». ' +
-        '<button class="btn" type="button" onclick="openUnihubSync(\'grades\')">Оновити з UniHub</button></div>' +
+      '<button class="btn" type="button" onclick="openUnihubSync(\'grades\')">Синхронізувати</button>' +
     '</div>';
 }
 
@@ -3579,12 +3742,6 @@ function _unihubOfficialZoom(lesson) {
   };
 }
 
-var UNIHUB_PAGES = {
-  grades: { path: '/student/grades', title: '«Журнал оцінок здобувача»' },
-  week:   { path: '/dashboard', title: '«Головну» (там розклад тижня з посиланнями на пари)' },
-  exams:  { path: '/schedules/exam-schedule-group-view', title: '«Розклад екзаменів групи» і обери свою групу' }
-};
-
 function _unihubRenderSyncStatus(text) {
   var el = document.getElementById('unihub-sync-status');
   if(el) el.textContent = text;
@@ -3602,43 +3759,53 @@ function copyUnihubBookmarklet(btn) {
   else _copyZoomFallback(code, done);
 }
 
-function openUnihubPage(kind) {
-  var p = UNIHUB_PAGES[kind] || UNIHUB_PAGES.grades;
+function openUnihubPage() {
   // Через window.open, а не звичайне посилання: так у вкладки UniHub
   // лишається зв'язок із цією, і дані повертаються сюди, а не в нову.
-  window.open(UNIHUB_ORIGIN + p.path, 'unihub');
-  _unihubRenderSyncStatus('Чекаю на дані з UniHub…');
+  // Сторінка будь-яка — закладка сама дістане решту.
+  window.open(UNIHUB_ORIGIN + '/dashboard', 'unihub');
+  _unihubRenderSyncStatus('Відкрив UniHub. Натисни там закладку «→ StudentHub».');
 }
 
-function openUnihubSync(kind) {
+function _unihubBookmarkInstalled() {
+  try { return !!localStorage.getItem('sh_unihub_bm_installed'); } catch(e) { return false; }
+}
+
+function openUnihubSync() {
   closeUnihubSync();
-  var p = UNIHUB_PAGES[kind] || UNIHUB_PAGES.grades;
+  var installed = _unihubBookmarkInstalled();
   var wrap = document.createElement('div');
   wrap.id = 'unihub-sync-modal';
   wrap.className = 'uhs-overlay';
   wrap.onclick = function(e){ if(e.target === wrap) closeUnihubSync(); };
   wrap.innerHTML =
-    '<div class="uhs-box" role="dialog" aria-label="Перенести дані з UniHub">' +
-      '<div class="uhs-head"><b>Перенести з UniHub</b>' +
+    '<div class="uhs-box" role="dialog" aria-label="Синхронізація з UniHub">' +
+      '<div class="uhs-head"><b>Синхронізація з UniHub</b>' +
         '<button type="button" class="uhs-x" onclick="closeUnihubSync()">✕</button></div>' +
-      '<ol class="uhs-steps">' +
-        '<li><b>Один раз додай закладку.</b> На комп\'ютері перетягни кнопку нижче на панель закладок. ' +
-          'На телефоні — створи будь-яку закладку, зміни її адресу й встав скопійований код.' +
+      '<p class="uhs-lead">Відкрий UniHub і натисни там закладку <b>«→ StudentHub»</b> — на будь-якій сторінці. ' +
+        'Вона сама збере оцінки, розклад тижня з посиланнями на пари й сесію твоєї групи.</p>' +
+      '<div class="uhs-row"><button class="btn a" type="button" onclick="openUnihubPage()">Відкрити UniHub ↗</button></div>' +
+      '<details class="uhs-install"' + (installed ? '' : ' open') + '>' +
+        '<summary>' + (installed ? 'Як встановити закладку (наприклад, на іншому пристрої)' : 'Спершу — один раз встанови закладку') + '</summary>' +
+        '<div class="uhs-install-body">' +
+          '<p><b>Комп\'ютер:</b> перетягни кнопку нижче на панель закладок (Ctrl+Shift+B, якщо панелі не видно).</p>' +
           '<div class="uhs-row"><a class="btn a" id="unihub-bookmarklet" draggable="true">→ StudentHub</a>' +
-          '<button class="btn" type="button" onclick="copyUnihubBookmarklet(this)">Скопіювати код</button></div></li>' +
-        '<li><b>Відкрий у UniHub</b> ' + escHtml(p.title) + '. Якщо ще не входив — увійди там.' +
-          '<div class="uhs-row"><button class="btn" type="button" onclick="openUnihubPage(\'' + kind + '\')">Відкрити UniHub ↗</button></div></li>' +
-        '<li><b>Натисни закладку «→ StudentHub»</b>, коли сторінка завантажиться. Дані з\'являться тут самі.</li>' +
-      '</ol>' +
-      '<div class="uhs-note">Закладка лише читає текст, який і так на екрані, і передає його тільки на цей сайт. ' +
+            '<button class="btn" type="button" onclick="copyUnihubBookmarklet(this)">Скопіювати код</button></div>' +
+          '<p><b>Телефон:</b> додай у закладки будь-яку сторінку, потім відредагуй закладку: назви «→ StudentHub», ' +
+            'а в поле адреси встав скопійований код.</p>' +
+          '<p class="uhs-dim">Якщо закладка вже стоїть, але StudentHub підказує, що вона застаріла, — заміни її адресу новим кодом.</p>' +
+        '</div>' +
+      '</details>' +
+      '<div class="uhs-note">Закладка лише читає текст сторінок UniHub і передає його тільки на цей сайт. ' +
         'Пароль, cookies і токени вона не бачить. Перенесене видно тільки тобі.</div>' +
       '<div class="uhs-status" id="unihub-sync-status"></div>' +
     '</div>';
   document.body.appendChild(wrap);
   // href ставимо властивістю, а не в розмітці: так код закладки не
   // проходить через HTML-розбір і не ламається на лапках.
-  document.getElementById('unihub-bookmarklet').href = _unihubBookmarkletHref();
-  document.getElementById('unihub-bookmarklet').onclick = function(e){
+  var bm = document.getElementById('unihub-bookmarklet');
+  bm.href = _unihubBookmarkletHref();
+  bm.onclick = function(e){
     e.preventDefault();
     alert('Цю кнопку не треба натискати тут — перетягни її на панель закладок, а натискай уже на сторінці UniHub.');
   };
@@ -5787,27 +5954,54 @@ function _grLocalLoad(){
     }
   }catch(e){}
 }
+// Оцінки зберігаються в unihubPrivate/{id}, який читає лише власник.
+// Раніше вони лежали в users/{id}, а цей документ за правилами може
+// читати будь-хто з тих, хто увійшов, — тобто оцінки кожного були видні
+// всім. Тепер, з офіційним журналом UniHub, це тим паче неприпустимо.
+// Старе поле стираємо лише після того, як нове місце успішно записане,
+// щоб не втратити оцінки, поки нові правила ще не опубліковані.
 async function _grFireSave(){
   _grLocalSave();
   if(!window._db||!userData.userid) return;
+  const {doc,setDoc}=window._fb;
+  var uid=String(userData.userid);
+  var deletedArr={};
+  Object.keys(_grDeletedIds).forEach(function(k){deletedArr[k]=[..._grDeletedIds[k]];});
+  var book={subjects:_grSubjects,deletedIds:deletedArr,ratingExtra:_grRatingExtra,extraItems:_grExtraItems,updatedAt:Date.now()};
   try{
-    const {doc,setDoc}=window._fb;
-    var deletedArr={};
-    Object.keys(_grDeletedIds).forEach(function(k){deletedArr[k]=[..._grDeletedIds[k]];});
-    // Save into users/{id} with merge so other fields are preserved
-    await setDoc(doc(window._db,'users',String(userData.userid)),{
-      grades:{subjects:_grSubjects,deletedIds:deletedArr,ratingExtra:_grRatingExtra,extraItems:_grExtraItems,updatedAt:Date.now()}
-    },{merge:true});
-  }catch(e){ console.warn('grades save err:',e); }
+    await setDoc(doc(window._db,'unihubPrivate',uid),{gradebook:book},{merge:true});
+  }catch(e){
+    // Найімовірніше, правило для unihubPrivate ще не опубліковане. У
+    // загальнодоступний users/{id} оцінки більше не пишемо — лишаються
+    // на цьому пристрої, доки правило не з'явиться.
+    console.warn('[grades] не вдалося зберегти в особистий документ (лишаються на пристрої):', e&&e.code||e);
+    return;
+  }
+  var flag='sh_gr_moved_'+uid;
+  if(localStorage.getItem(flag)) return;
+  try{
+    await setDoc(doc(window._db,'users',uid),{grades:null},{merge:true});
+    localStorage.setItem(flag,'1');
+  }catch(e){ console.warn('[grades] не вдалося стерти старі оцінки з users:',e&&e.code||e); }
 }
 async function _grFireLoad(){
   _grLocalLoad(); // show cached instantly while Firebase loads
   if(!window._db||!userData.userid) return;
   try{
     const {doc,getDoc}=window._fb;
-    const snap=await getDoc(doc(window._db,'users',String(userData.userid)));
-    if(snap.exists()&&snap.data().grades&&Array.isArray(snap.data().grades.subjects)){
-      var d=snap.data().grades;
+    var uid=String(userData.userid);
+    var d=null;
+    try{
+      const own=await getDoc(doc(window._db,'unihubPrivate',uid));
+      if(own.exists()&&own.data().gradebook&&Array.isArray(own.data().gradebook.subjects)) d=own.data().gradebook;
+    }catch(e){ console.warn('[grades] особистий документ недоступний:',e&&e.code||e); }
+    if(!d){
+      // Ще не переїхали: читаємо зі старого місця, а збереження вже
+      // запише в нове.
+      const snap=await getDoc(doc(window._db,'users',uid));
+      if(snap.exists()&&snap.data().grades&&Array.isArray(snap.data().grades.subjects)) d=snap.data().grades;
+    }
+    if(d){
       _grSubjects=d.subjects;
       var di=d.deletedIds||{};
       _grDeletedIds={};
@@ -5877,6 +6071,126 @@ function _grCurrentMax(subj,mod,autoValue){
   return autoValue;
 }
 
+// ── Оцінки з UniHub ──
+// Журнал UniHub — офіційне джерело, тож його числа стають «авто», а все,
+// що змінив сам студент, — «вручну» і переживає наступну синхронізацію.
+// Правила рахунку — як в UniHub: поточні обрізаються на 60, МК до 40,
+// модуль до 100, підсумок семестру — середнє двох модулів, де ще не
+// розпочатий модуль рахується нулем. Саме тому зараз там 47, а не 94.
+function _grIsUh(subj){ return !!(subj && subj._unihub); }
+function _grUhId(name){ return 'uh_' + _zoomNorm(name).replace(/[^0-9a-zа-яіїєґ]+/g, '_').slice(0, 60); }
+function _grNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? null : n; }
+
+function _grCurAuto(subj, curItems){
+  if(!curItems.length) return null;
+  var sum = Math.round(_grSumF(curItems));
+  return _grIsUh(subj) ? Math.min(60, sum) : sum;
+}
+function _grCurMaxAuto(subj, curItems){
+  return _grIsUh(subj) ? 60 : Math.round(_grMaxF(curItems));
+}
+function _grFinalAuto(subj, m1Final, m2Final){
+  if(_grIsUh(subj)) {
+    if(m1Final == null && m2Final == null) return null;
+    return Math.round(((m1Final || 0) + (m2Final || 0)) / 2);
+  }
+  var a = (m1Final != null && m2Final != null) ? (m1Final + m2Final) / 2 : (m1Final != null ? m1Final : m2Final);
+  return a != null ? Math.round(a) : null;
+}
+
+// Чи є в предметі хоч щось, що студент змінив сам: тоді офіційне число
+// UniHub для порівняння вже може не збігатися з нашим, і це нормально.
+function _grUserTouched(subj){
+  return subj._finalGrade != null ||
+    Object.keys(subj._moduleFinals || {}).length > 0 ||
+    Object.keys(subj._currentFinals || {}).length > 0 ||
+    (subj.items || []).some(function(i){ return i._edited || !i._unihub; });
+}
+
+// Біля підсумку — ECTS з UniHub, а якщо студент щось змінив і наше число
+// розійшлося з офіційним, — ще й офіційне: щоб було видно, де його
+// власний прогноз, а де те, що стоїть у відомості.
+function _grUhFinalNote(subj, finalGrade){
+  if(!_grIsUh(subj)) return '';
+  var u = subj._unihub;
+  var differs = u.final != null && finalGrade != null && Math.round(u.final) !== Math.round(finalGrade);
+  // ECTS належить офіційному числу; коли наше інше — показуємо обидва разом.
+  var text = differs ? 'у UniHub ' + u.final + (u.ects ? ' ' + u.ects : '') : (u.ects || '');
+  return text ? ' <span class="gr-uh-note">' + escHtml(text) + '</span>' : '';
+}
+
+// Коли журнал UniHub є, предмети з Moodle ховаємо: це той самий предмет
+// під іншою назвою, і в списку він стояв би двічі. Нічого не видаляємо —
+// без даних UniHub усе повертається як було.
+function _grVisibleSubjects(){
+  var hasUh = !!(_unihubData && _unihubData.grades && _unihubData.grades.items.length);
+  return _grSubjects.filter(function(s){ return !(hasUh && s._moodle && !_grIsUh(s)); });
+}
+
+function _grApplyUnihub(){
+  var g = _unihubData && _unihubData.grades;
+  if(!g || !g.items.length) return false;
+  var order = [];
+  g.items.forEach(function(x){
+    if(!x.subject) return;
+    var sid = _grUhId(x.subject);
+    order.push(sid);
+    var subj = _grFind(sid);
+    if(!subj){ subj = { id: sid, name: x.subject, items: [] }; _grSubjects.push(subj); }
+    var fm = String(x.final || '').match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+    subj._unihub = {
+      teachers: x.teachers, control: x.control, status: x.status,
+      final: fm ? _grNum(fm[1]) : null, ects: fm ? fm[2].trim() : (x.final || ''),
+      at: g.at
+    };
+    if(!subj._nameEdited) subj.name = x.subject;
+    if(subj.examType == null){
+      var c = _zoomNorm(x.control);
+      if(/екзамен/.test(c)) subj.examType = 'exam';
+      else if(/залік/.test(c)) subj.examType = 'zalik';
+    }
+    var deleted = _grDeletedIds[sid] || new Set();
+    // Старі записи UniHub, яких студент не чіпав, замінюємо свіжими.
+    // Відредаговані й додані вручну лишаються як є.
+    subj.items = (subj.items || []).filter(function(it){ return !(it._unihub && !it._edited); });
+    var have = {};
+    subj.items.forEach(function(it){ have[it.id] = 1; });
+    [1, 2].forEach(function(mod){
+      var m = mod === 1 ? x.m1 : x.m2;
+      if(!m) return;
+      (m.marks || []).forEach(function(v, i){
+        var id = 'uh' + mod + '_c' + i, n = _grNum(v);
+        if(n == null || have[id] || deleted.has(id)) return;
+        subj.items.push({ id: id, name: 'Поточна ' + (i + 1), grade: n, max: 0, mod: mod, isMod: false, _unihub: true });
+      });
+      var mk = _grNum(m.mk), mid = 'uh' + mod + '_mk';
+      if(mk != null && !have[mid] && !deleted.has(mid)) {
+        subj.items.push({ id: mid, name: 'МК ' + mod, grade: mk, max: 40, mod: mod, isMod: true, _unihub: true });
+      }
+    });
+    // Порядок усередині модуля — як у журналі: поточні, потім МК.
+    var rank = function(it){
+      var m = String(it.id).match(/^uh(\d)_(c(\d+)|mk)$/);
+      var base = (it.mod || 1) * 1000 + (it.isMod ? 500 : 0);
+      return base + (m ? (m[3] != null ? +m[3] : 0) : 300);
+    };
+    subj.items.sort(function(a, b){ return rank(a) - rank(b); });
+  });
+  // Предмети, яких у журналі більше немає (скажімо, почався новий
+  // семестр), прибираємо — якщо студент у них нічого не міняв.
+  _grSubjects = _grSubjects.filter(function(s){
+    if(!_grIsUh(s) || order.indexOf(s.id) !== -1) return true;
+    return _grUserTouched(s);
+  });
+  // Порядок предметів — як у журналі UniHub; власні — після.
+  _grSubjects.sort(function(a, b){
+    var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
+  _grLoaded = true;
+  return true;
+}
+
 // Same "підсумкова оцінка" logic used in the grade card header — kept as a standalone
 // helper so the rating calculator shows exactly the same number the user sees per subject.
 function _grComputeFinal(subj){
@@ -5887,14 +6201,14 @@ function _grComputeFinal(subj){
   var m2CurItems=m2.filter(function(i){return !i.isMod;});
   var m1ModItems=m1.filter(function(i){return i.isMod;});
   var m2ModItems=m2.filter(function(i){return i.isMod;});
-  var m1CurFinal=_grCurrentFinal(subj,1,m1CurItems.length?Math.round(_grSumF(m1CurItems)):null);
-  var m2CurFinal=_grCurrentFinal(subj,2,m2CurItems.length?Math.round(_grSumF(m2CurItems)):null);
+  var m1CurFinal=_grCurrentFinal(subj,1,_grCurAuto(subj,m1CurItems));
+  var m2CurFinal=_grCurrentFinal(subj,2,_grCurAuto(subj,m2CurItems));
   var m1Auto=(m1.length||m1CurFinal!=null)?Math.round((m1CurFinal||0)+_grSumF(m1ModItems)):null;
   var m2Auto=(m2.length||m2CurFinal!=null)?Math.round((m2CurFinal||0)+_grSumF(m2ModItems)):null;
   var m1Final=_grModuleFinal(subj,1,m1Auto);
   var m2Final=_grModuleFinal(subj,2,m2Auto);
-  var autoFinal=(m1Final!=null&&m2Final!=null)?(m1Final+m2Final)/2:(m1Final!=null?m1Final:m2Final);
-  var finalGrade=subj._finalGrade!=null?subj._finalGrade:(autoFinal!=null?Math.round(autoFinal):null);
+  var autoFinal=_grFinalAuto(subj,m1Final,m2Final);
+  var finalGrade=subj._finalGrade!=null?subj._finalGrade:autoFinal;
   return finalGrade;
 }
 
@@ -5934,7 +6248,7 @@ function grDeleteExtraItem(id){
 }
 function _calcRating(){
   var exam=[],zalik=[];
-  _grSubjects.forEach(function(subj){
+  _grVisibleSubjects().forEach(function(subj){
     var type=_grExamType(subj);
     if(type!=='exam'&&type!=='zalik') return;
     var fg=_grComputeFinal(subj);
@@ -5973,7 +6287,7 @@ function renderRatingCalc(){
     return;
   }
   var r=_calcRating();
-  var untyped=_grSubjects.filter(function(s){return !_grExamType(s);});
+  var untyped=_grVisibleSubjects().filter(function(s){return !_grExamType(s);});
 
   var statCard=function(label,value,sub){
     return '<div style="flex:1;min-width:120px;background:var(--bg3);border-radius:12px;padding:10px 12px;">'+
@@ -5988,7 +6302,7 @@ function renderRatingCalc(){
     return '<button onclick="grSetExamType(\''+escHtml(sid)+'\',\''+type+'\')" style="flex:1;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;border:none;border-right:1px solid rgba(255,255,255,.08);background:'+(active?activeColor:'transparent')+';color:'+(active?'#fff':'var(--text2)')+';">'+label+'</button>';
   };
 
-  var rows=_grSubjects.map(function(s){
+  var rows=_grVisibleSubjects().map(function(s){
     var fg=_grComputeFinal(s);
     var type=_grExamType(s);
     var typeLabel=type==='exam'?'Екзамен':type==='zalik'?'Залік':type==='excluded'?'Не рахується':'Не обрано';
@@ -6048,6 +6362,17 @@ async function loadGrades(force){
   if(!el) return;
   // Load from Firebase/local first
   if(!_grLoaded) await _grFireLoad();
+  // Є журнал UniHub — він і є джерело: Moodle тоді не синхронізуємо, бо
+  // там ті самі предмети під іншими назвами й неофіційні бали. Кнопка 🔄
+  // у такому разі запускає синхронізацію з UniHub.
+  if(_unihubData && _unihubData.grades && _unihubData.grades.items.length){
+    _grApplyUnihub();
+    renderUnihubGrades();
+    renderGradesTable();
+    _grFireSave();
+    if(force) openUnihubSync('grades');
+    return;
+  }
   // Show saved grades instantly, then quietly sync Moodle so new tests appear without manual refresh.
   var hadCachedGrades = _grLoaded && !force;
   if(hadCachedGrades) renderGradesTable();
@@ -6126,7 +6451,7 @@ function renderGradesTable(){
   var q=(document.getElementById('gr-q')||{value:''}).value.toLowerCase().trim();
   _loadHiddenCourses();
   var hiddenCourseSet = new Set((_hiddenCourses || []).map(function(id){ return String(id); }));
-  var list=_grSubjects.filter(function(s){
+  var list=_grVisibleSubjects().filter(function(s){
     if(s.moodleCourseId && hiddenCourseSet.has(String(s.moodleCourseId))) return false;
     return !q||s.name.toLowerCase().includes(q)||s.items.some(function(i){return i.name.toLowerCase().includes(q);});
   });
@@ -6167,10 +6492,10 @@ function renderGradesTable(){
     var m2ModItems = m2.filter(function(i){return i.isMod;});
     var m1CurManual = _grManualCurrentFinal(subj,1);
     var m2CurManual = _grManualCurrentFinal(subj,2);
-    var m1CurFinal = _grCurrentFinal(subj,1,m1CurItems.length?Math.round(_grSumF(m1CurItems)):null);
-    var m2CurFinal = _grCurrentFinal(subj,2,m2CurItems.length?Math.round(_grSumF(m2CurItems)):null);
-    var m1CurMax = _grCurrentMax(subj,1,Math.round(_grMaxF(m1CurItems)));
-    var m2CurMax = _grCurrentMax(subj,2,Math.round(_grMaxF(m2CurItems)));
+    var m1CurFinal = _grCurrentFinal(subj,1,_grCurAuto(subj,m1CurItems));
+    var m2CurFinal = _grCurrentFinal(subj,2,_grCurAuto(subj,m2CurItems));
+    var m1CurMax = _grCurrentMax(subj,1,_grCurMaxAuto(subj,m1CurItems));
+    var m2CurMax = _grCurrentMax(subj,2,_grCurMaxAuto(subj,m2CurItems));
     var m1Auto = (m1.length||m1CurFinal!=null) ? Math.round((m1CurFinal||0)+_grSumF(m1ModItems)) : null;
     var m2Auto = (m2.length||m2CurFinal!=null) ? Math.round((m2CurFinal||0)+_grSumF(m2ModItems)) : null;
     var m1Max = Math.round(m1CurMax+_grMaxF(m1ModItems));
@@ -6181,10 +6506,12 @@ function renderGradesTable(){
     var m2Final = _grModuleFinal(subj,2,m2Auto);
 
     // Compute final grade from module finals, so manual module totals affect the subject result.
-    var autoFinal = (m1Final!=null&&m2Final!=null) ? (m1Final+m2Final)/2 : (m1Final!=null?m1Final:m2Final);
-    var finalGrade = subj._finalGrade!=null ? subj._finalGrade : (autoFinal!=null?Math.round(autoFinal):null);
+    var autoFinal = _grFinalAuto(subj,m1Final,m2Final);
+    var finalGrade = subj._finalGrade!=null ? subj._finalGrade : autoFinal;
     var isManual = subj._finalGrade!=null;
-    var finalMax = (m1Max>0&&m2Max>0) ? ((m1Max+m2Max)/2) : (m1Max>0?m1Max:(m2Max>0?m2Max:null));
+    var finalMax = _grIsUh(subj) ? 100 : ((m1Max>0&&m2Max>0) ? ((m1Max+m2Max)/2) : (m1Max>0?m1Max:(m2Max>0?m2Max:null)));
+    // Модуль UniHub завжди зі ста, навіть поки в ньому нічого немає.
+    if(_grIsUh(subj)) { m1Max = 100; m2Max = 100; }
 
     // Header score: per-module view shows that module sum; "Всі" shows підсумкова without percents
     var headVal, headMax;
@@ -6231,8 +6558,8 @@ function renderGradesTable(){
     var curS=_grSumF(cur),curX=_grMaxF(cur);
     var modS=_grSumF(mods),modX=_grMaxF(mods);
     var curManual = _grManualCurrentFinal(subj,_grModFilter||1);
-    var curFinal = _grCurrentFinal(subj,_grModFilter||1,cur.length?Math.round(curS):null);
-    var curMax = _grCurrentMax(subj,_grModFilter||1,Math.round(curX));
+    var curFinal = _grCurrentFinal(subj,_grModFilter||1,_grCurAuto(subj,cur));
+    var curMax = _grCurrentMax(subj,_grModFilter||1,_grCurMaxAuto(subj,cur));
 
     if(_grModFilter!==0){
       // Draggable rows - поточна
@@ -6247,7 +6574,7 @@ function renderGradesTable(){
             '<span style="font-size:9px;background:var(--bg3);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--text2);">М'+item.mod+'</span>'+
           '</td>'+
           '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(item.grade,item.max)+';">'+Math.round(item.grade)+'</td>'+
-          '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(item.max)+'</td>'+
+          '<td class="gr-td" style="text-align:center;color:var(--text2);">'+(item.max?Math.round(item.max):'—')+'</td>'+
           '<td class="gr-td" style="text-align:center;white-space:nowrap;">'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,-1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isFirst?'.15':'.5')+';">▲</button>'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isLast?'.15':'.5')+';">▼</button>'+
@@ -6288,7 +6615,7 @@ function renderGradesTable(){
             '<span style="font-size:9px;background:var(--bg3);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--text2);">М'+item.mod+'</span>'+
           '</td>'+
           '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(item.grade,item.max)+';">'+Math.round(item.grade)+'</td>'+
-          '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(item.max)+'</td>'+
+          '<td class="gr-td" style="text-align:center;color:var(--text2);">'+(item.max?Math.round(item.max):'—')+'</td>'+
           '<td class="gr-td" style="text-align:center;white-space:nowrap;">'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,-1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isFirst?'.15':'.5')+';">▲</button>'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isLast?'.15':'.5')+';">▼</button>'+
@@ -6326,6 +6653,7 @@ function renderGradesTable(){
         '</td>'+
         '<td class="gr-td" colspan="2" style="text-align:center;font-size:16px;font-weight:800;color:'+(finalGrade!=null&&finalMax?_grColor(finalGrade,finalMax):(finalGrade!=null?'var(--text)':'var(--text2)'))+';">'+
           (finalGrade!=null?String(finalGrade):'—')+
+          _grUhFinalNote(subj,finalGrade)+
         '</td>'+
         '<td class="gr-td">'+
           '<button data-sid="'+escHtml(subj.id)+'" onclick="grEditFinal(this.dataset.sid)" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8">✏️</button>'+
@@ -6558,7 +6886,7 @@ function grDeleteSelected(){
 function grDelGrade(sid,ri){
   var subj=_grFind(sid); if(!subj) return;
   var item=subj.items[ri];
-  if(item&&item._moodle&&item.id){
+  if(item&&(item._moodle||item._unihub)&&item.id){
     if(!_grDeletedIds[sid]) _grDeletedIds[sid]=new Set();
     _grDeletedIds[sid].add(item.id);
   }
@@ -6600,7 +6928,7 @@ function grEditGrade(sid,ri){
   document.getElementById('gre-title').textContent='✏️ Редагувати оцінку';
   document.getElementById('gre-name').value=item.name||'';
   document.getElementById('gre-grade').value=item.grade;
-  document.getElementById('gre-max').value=item.max||100;
+  document.getElementById('gre-max').value=item.max?item.max:(item._unihub?'':100);
   document.getElementById('gre-mod').value=String(item.mod||1);
   document.getElementById('gre-type').value=item.isMod?'mod':'cur';
   document.getElementById('gre-course').value=subj.name;
@@ -6621,14 +6949,18 @@ function saveGrEdit(){
   if(!_grGrCtx) return;
   var name=document.getElementById('gre-name').value.trim();
   var grade=parseFloat(document.getElementById('gre-grade').value);
-  var max=parseFloat(document.getElementById('gre-max').value)||100;
+  var maxRaw=document.getElementById('gre-max').value;
+  var prevItem=(_grGrCtx.gi!=null)?((_grFind(_grGrCtx.sid)||{items:[]}).items[_grGrCtx.gi]):null;
+  // У поточних оцінок UniHub максимуму немає: порожнє поле лишає його порожнім.
+  var max=parseFloat(maxRaw)||((prevItem&&prevItem._unihub&&!String(maxRaw).trim())?0:100);
   var mod=parseInt(document.getElementById('gre-mod').value)||1;
   var type=document.getElementById('gre-type').value||'cur';
   if(!name||isNaN(grade)) return;
   var subj=_grFind(_grGrCtx.sid); if(!subj) return;
   var isMod=(type==='mod');
   var entry={id:'u_'+Date.now(),name:name,grade:grade,max:max,mod:mod,isMod:isMod,label:Math.round(grade)+'/'+Math.round(max),_moodle:false};
-  if(_grGrCtx.gi!=null) subj.items[_grGrCtx.gi]=Object.assign({},subj.items[_grGrCtx.gi],entry,{id:subj.items[_grGrCtx.gi].id});
+  // _edited: змінене студентом; синхронізація з UniHub такі записи не чіпає.
+  if(_grGrCtx.gi!=null) subj.items[_grGrCtx.gi]=Object.assign({},subj.items[_grGrCtx.gi],entry,{id:subj.items[_grGrCtx.gi].id,_edited:true});
   else subj.items.push(entry);
   _grFireSave(); closeGrEdit(); renderGradesTable();
 }

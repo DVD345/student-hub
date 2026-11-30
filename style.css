@@ -1680,6 +1680,90 @@ body.deadlines-resizing .dl-width-resizer::before {
   .schedule-bugnote { width:auto; margin-left:0; }
 }
 
+/* ── Дані з UniHub: оцінки, сесія, вікно перенесення ── */
+.uhg-empty {
+  display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+  padding:14px 16px; margin-bottom:14px; border-radius:var(--r);
+  background:var(--card); border:1px solid var(--border);
+  font-size:13px; line-height:1.5; color:var(--text);
+}
+.uhg-empty span { color:var(--text2); font-size:12px; }
+.uhg-empty-sm { padding:10px 14px; font-size:12px; }
+.uhg-card {
+  padding:14px 16px; margin-bottom:14px; border-radius:var(--r);
+  background:var(--card); border:1px solid var(--border);
+}
+.uhg-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:10px; font-size:14px; }
+.uhg-meta { font-size:11px; color:var(--text2); margin-top:3px; }
+.uhg-avg { text-align:right; font-size:10px; color:var(--text2); line-height:1.3; }
+.uhg-avg b { font-size:20px; color:var(--accent); }
+.uhg-row { padding:10px 0; border-top:1px solid var(--border); }
+.uhg-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.uhg-subj { font-size:13.5px; font-weight:600; color:var(--text); }
+.uhg-final { flex-shrink:0; font-size:13px; }
+.uhg-final b { font-size:16px; }
+.uhg-sub { font-size:11px; color:var(--text2); margin-top:3px; line-height:1.45; }
+.uhg-status { opacity:.85; }
+.uhg-mod { font-size:11.5px; color:var(--text); margin-top:6px; line-height:1.7; }
+.uhg-mod-label {
+  display:inline-block; min-width:70px; margin-right:6px;
+  font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--text2);
+}
+.uhg-marks { display:inline-flex; flex-wrap:wrap; gap:3px; vertical-align:middle; }
+.uhg-marks b {
+  font-size:10.5px; padding:1px 6px; border-radius:6px;
+  background:var(--bg3); border:1px solid var(--border);
+}
+.uhg-ects { font-size:10px; font-weight:800; padding:1px 6px; border-radius:6px; border:1px solid var(--border); }
+.uhg-ects.good { color:var(--success); border-color:color-mix(in srgb, var(--success) 45%, transparent); }
+.uhg-ects.mid  { color:var(--warning); border-color:color-mix(in srgb, var(--warning) 45%, transparent); }
+.uhg-ects.bad  { color:var(--accent2); border-color:color-mix(in srgb, var(--accent2) 45%, transparent); }
+.uhg-foot {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  margin-top:10px; padding-top:10px; border-top:1px solid var(--border);
+  font-size:11px; color:var(--text2); line-height:1.45;
+}
+.uhe-row { display:flex; gap:14px; padding:9px 0; border-top:1px solid var(--border); }
+.uhe-row.past { opacity:.5; }
+.uhe-when { flex-shrink:0; width:118px; display:flex; flex-direction:column; font-size:12px; }
+.uhe-when span { font-size:10.5px; color:var(--accent); margin-top:2px; }
+.uhe-body { font-size:13px; color:var(--text); min-width:0; }
+.uhe-type {
+  font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:.4px;
+  padding:1px 6px; border-radius:6px; color:var(--accent); border:1px solid var(--border);
+}
+
+.uhs-overlay {
+  position:fixed; inset:0; z-index:1100; padding:16px; overflow-y:auto;
+  background:rgba(0,0,0,.75); backdrop-filter:blur(4px);
+  display:flex; align-items:flex-start; justify-content:center;
+}
+.uhs-box {
+  width:100%; max-width:520px; margin-top:6vh; padding:16px 18px;
+  background:var(--bg2); border:1px solid var(--border); border-radius:16px; color:var(--text);
+}
+.uhs-head { display:flex; align-items:center; justify-content:space-between; font-size:15px; margin-bottom:10px; }
+.uhs-x { background:none; border:none; color:var(--text2); font-size:20px; cursor:pointer; line-height:1; }
+.uhs-steps { margin:0; padding-left:20px; font-size:13px; line-height:1.55; }
+.uhs-steps li { margin-bottom:12px; }
+.uhs-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.uhs-note {
+  font-size:11px; line-height:1.5; color:var(--text2);
+  padding:9px 11px; border-radius:9px; background:var(--bg3); border:1px solid var(--border);
+}
+.uhs-status { margin-top:10px; font-size:12px; font-weight:600; color:var(--accent); min-height:1em; }
+.uhs-toast {
+  position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:1200;
+  padding:10px 16px; border-radius:11px; font-size:13px; font-weight:600;
+  color:#07070f; background:var(--accent); box-shadow:var(--sh-md);
+  transition:opacity .5s;
+}
+.uhs-toast.out { opacity:0; }
+@media (max-width:520px) {
+  .uhe-row { flex-direction:column; gap:4px; }
+  .uhe-when { width:auto; flex-direction:row; gap:8px; align-items:baseline; }
+}
+
 /* Вміст курсу */
 .cc-section { margin-bottom:14px; }
 .cc-section-head {

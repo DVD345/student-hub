@@ -1994,6 +1994,7 @@ function _installScheduleUi() {
       '<span>Помітив помилку в розкладі чи не те посилання на пару? ',
       '<a href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener">Напиши на Patreon</a></span>',
     '</div>',
+    '<div id="unihub-exams"></div>',
     '<div class="schedule-shell">',
       '<div class="schedule-filter-card">',
         '<div class="schedule-filter-head">',
@@ -2102,6 +2103,7 @@ function _initScheduleUi() {
   _scheduleUiReady = true;
   _installScheduleGroupPicker();
   _installScheduleSourceUi();
+  renderUnihubExams();
   // true, а не false: UniHub тепер джерело за замовчуванням, тож при
   // відкритті сторінки його вміст треба одразу завантажити, інакше
   // користувач бачить порожню картку.
@@ -2951,6 +2953,10 @@ function _courseBtnHtml(lesson) {
 }
 
 function _zoomForLesson(lesson, groupName) {
+  // Посилання, яке UniHub сам показує біля пари, надійніше за будь-який
+  // розбір врізок Moodle — беремо його першим.
+  var official = (typeof _unihubOfficialZoom === 'function') ? _unihubOfficialZoom(lesson) : null;
+  if(official) return official;
   if(!lesson || !_zoomLinks.length) return null;
   var tk = _zoomNorm(lesson.teacher);
   var gk = String(groupName || '').toUpperCase();
@@ -3127,6 +3133,520 @@ async function refreshZoomLinks(btn) {
   try { await collectZoomLinks(true); }
   finally { if(btn) { btn.disabled = false; btn.innerHTML = prev; } }
 }
+
+// ===== Міст UniHub =====
+// Оцінки, розклад сесії й особистий тиждень у UniHub доступні лише після
+// входу, а API для них немає: дані існують тільки на відмальованій
+// сторінці. Тому їх переносить сам студент — закладкою, яка працює на
+// сторінці UniHub, читає з неї текст і передає сюди через postMessage.
+// Пароль, cookies і токени закладка не чіпає й не бачить: тільки текст,
+// який і так на екрані. Дані пишуться лише власнику — їх не видно ні
+// іншим студентам, ні адмінам.
+
+var UNIHUB_ORIGIN = 'https://unihub.kart.edu.ua';
+var UNIHUB_STORE_KEY = 'sh_unihub_data_v1';
+var _unihubData = { grades: null, week: null, exams: null };
+
+// Код закладки. Самодостатній: виконується на сторінці UniHub, тож не
+// може спиратися ні на що з цього файлу. Без коментарів усередині — його
+// текст стає адресою закладки.
+function _unihubBridge(TARGET, TARGET_URL) {
+  if (location.hostname !== 'unihub.kart.edu.ua') {
+    alert('Ця закладка працює на сайті UniHub. Відкрий unihub.kart.edu.ua і натисни її там.');
+    return;
+  }
+  var txt = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  var nums = function (td) {
+    return [].map.call(td ? td.querySelectorAll('.badge') : [], txt)
+      .filter(function (s) { return /^\d+([.,]\d+)?$/.test(s); });
+  };
+  var capped = function (td) {
+    var els = td ? td.querySelectorAll('*') : [];
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].children.length) continue;
+      var m = txt(els[i]).match(/^(\d+(?:[.,]\d+)?)\s*\/\s*60$/);
+      if (m) return m[1];
+    }
+    return '';
+  };
+  var selTxt = function (s) { return s && s.options[s.selectedIndex] ? s.options[s.selectedIndex].text.trim() : ''; };
+  var main = document.querySelector('main') || document.body;
+  var path = location.pathname;
+  var payload = { v: 1, at: Date.now(), kind: '', meta: {}, items: [] };
+
+  if (path.indexOf('/student/grades') === 0) {
+    payload.kind = 'grades';
+    var sels = main.querySelectorAll('select');
+    var gm = (main.innerText || '').match(/Група\s+(\S+)/);
+    var am = (main.innerText || '').match(/Середній підсумковий бал:\s*([\d.,]+)/);
+    payload.meta = { group: gm ? gm[1] : '', year: selTxt(sels[0]), semester: selTxt(sels[1]), module: selTxt(sels[2]), average: am ? am[1] : '' };
+    [].forEach.call(main.querySelectorAll('table tbody tr'), function (tr) {
+      var c = tr.children;
+      if (c.length < 16) return;
+      payload.items.push({
+        subject: txt(c[1]), teachers: txt(c[2]), control: txt(c[3]),
+        m1: { marks: nums(c[4]), current: capped(c[4]), mk: txt(c[5]), total: txt(c[6]), ects: txt(c[7]) },
+        m2: { marks: nums(c[8]), current: capped(c[8]), mk: txt(c[9]), total: txt(c[10]), ects: txt(c[11]) },
+        avg: txt(c[12]), exam: txt(c[13]), final: txt(c[14]), status: txt(c[15])
+      });
+    });
+  } else if (path.indexOf('/dashboard') === 0) {
+    payload.kind = 'week';
+    payload.meta = { header: txt(main.querySelector('.sw-header')) };
+    [].forEach.call(main.querySelectorAll('.sw-day-column'), function (day) {
+      var head = txt(day.querySelector('.sw-day-header'));
+      [].forEach.call(day.querySelectorAll('.sw-card-body'), function (card) {
+        var t = txt(card.querySelector('.sw-time')).match(/^(\d+)\.?\s*(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/);
+        var who = card.querySelector('.sw-meta-person');
+        var join = card.querySelector('a.sw-join, a[href*="zoom.us"], a[href*="meet.google"], a[href*="teams.microsoft"]');
+        payload.items.push({
+          day: head, num: t ? t[1] : '', start: t ? t[2] : '', end: t ? t[3] : '',
+          kind: txt(card.querySelector('.sw-type')), subject: txt(card.querySelector('.sw-subject')),
+          teacher: who ? (who.getAttribute('title') || txt(who)) : '',
+          place: txt(card.querySelector('.sw-meta-loc')),
+          url: join ? String(join.getAttribute('href') || '').trim() : ''
+        });
+      });
+    });
+  } else if (path.indexOf('/schedules/exam-schedule-group-view') === 0) {
+    payload.kind = 'exams';
+    var es = main.querySelectorAll('select');
+    payload.meta = { group: selTxt(es[3]), semester: selTxt(es[4]) };
+    [].forEach.call(main.querySelectorAll('h3'), function (h) {
+      var card = h.parentElement && h.parentElement.parentElement;
+      if (!card) return;
+      var when = txt(card.querySelector('[title="Дата проведення"]'));
+      if (!when) return;
+      payload.items.push({
+        type: txt(card.querySelector('.badge')), subject: txt(h), when: when,
+        teacher: txt(card.querySelector('[title="Викладач"]')),
+        room: txt(card.querySelector('[title="Аудиторія"]')),
+        max: (txt(card.querySelector('[title="Максимальний бал"]')).match(/\d+/) || [''])[0]
+      });
+    });
+  } else {
+    alert('Відкрий у UniHub «Журнал оцінок здобувача», «Головну» або «Розклад екзаменів групи» і натисни закладку там.');
+    return;
+  }
+
+  if (!payload.items.length) {
+    alert('На сторінці поки нічого не знайдено. Дочекайся, доки вона завантажиться (а в розкладі сесії обери групу), і натисни закладку ще раз.');
+    return;
+  }
+
+  var msg = { source: 'unihub-bridge', payload: payload };
+  var done = false;
+  var target = null;
+  var onMsg = function (e) {
+    if (e.origin !== TARGET || !e.data) return;
+    if (e.data.type === 'unihub-ready' && !done) {
+      done = true;
+      target = e.source;
+      target.postMessage(msg, TARGET);
+    } else if (e.data.type === 'unihub-ok') {
+      window.removeEventListener('message', onMsg);
+    }
+  };
+  window.addEventListener('message', onMsg);
+  var openHub = function () {
+    var w = window.open(TARGET_URL + '#unihub-sync', 'studenthub');
+    if (!w) alert('Браузер не дав відкрити StudentHub. Дозволь спливаючі вікна для unihub.kart.edu.ua і натисни закладку ще раз.');
+  };
+  if (window.opener && !window.opener.closed) {
+    try { window.opener.postMessage({ type: 'unihub-ping' }, TARGET); } catch (e) {}
+    setTimeout(function () {
+      if (!done) alert('StudentHub не відповів. Відкрий UniHub кнопкою «Відкрити UniHub» на сайті StudentHub і натисни закладку ще раз.');
+    }, 2500);
+  } else {
+    openHub();
+  }
+}
+
+// Текст закладки. Адресу сайту підставляємо з поточної сторінки: на
+// живому сайті закладка шле дані на github.io, у локальній перевірці —
+// на localhost, і ніколи нікуди більше.
+function _unihubBookmarkletHref() {
+  var src = '(' + _unihubBridge.toString() + ')(' +
+    JSON.stringify(location.origin) + ',' +
+    JSON.stringify(location.origin + location.pathname) + ');';
+  return 'javascript:' + encodeURIComponent(src);
+}
+
+function _clipStr(s, n) { return String(s == null ? '' : s).slice(0, n || 200); }
+
+// Перевіряємо форму даних і обрізаємо все, що довше за розумне: це
+// повідомлення з іншого сайту, і довіряти йому наосліп не можна.
+function _unihubNormalize(p) {
+  if(!p || typeof p !== 'object' || !Array.isArray(p.items)) return null;
+  if(['grades','week','exams'].indexOf(p.kind) === -1) return null;
+  var items = p.items.slice(0, 80);
+  var meta = {};
+  Object.keys(p.meta || {}).slice(0, 10).forEach(function(k){ meta[_clipStr(k, 30)] = _clipStr(p.meta[k], 120); });
+  var mod = function(m){
+    m = m || {};
+    return {
+      marks: (Array.isArray(m.marks) ? m.marks : []).slice(0, 40).map(function(x){ return _clipStr(x, 8); }),
+      current: _clipStr(m.current, 10), mk: _clipStr(m.mk, 10), total: _clipStr(m.total, 10), ects: _clipStr(m.ects, 4)
+    };
+  };
+  if(p.kind === 'grades') {
+    items = items.map(function(x){
+      return {
+        subject: _clipStr(x.subject, 160), teachers: _clipStr(x.teachers, 200), control: _clipStr(x.control, 40),
+        m1: mod(x.m1), m2: mod(x.m2),
+        avg: _clipStr(x.avg, 10), exam: _clipStr(x.exam, 10), final: _clipStr(x.final, 20), status: _clipStr(x.status, 30)
+      };
+    });
+  } else if(p.kind === 'week') {
+    items = items.map(function(x){
+      var url = _clipStr(x.url, 400).trim();
+      if(url && !/^https:\/\//i.test(url)) url = '';
+      return {
+        day: _clipStr(x.day, 40), num: _clipStr(x.num, 3), start: _clipStr(x.start, 5), end: _clipStr(x.end, 5),
+        kind: _clipStr(x.kind, 30), subject: _clipStr(x.subject, 160), teacher: _clipStr(x.teacher, 120),
+        place: _clipStr(x.place, 60), url: url
+      };
+    });
+  } else {
+    items = items.map(function(x){
+      return {
+        type: _clipStr(x.type, 40), subject: _clipStr(x.subject, 160), when: _clipStr(x.when, 30),
+        teacher: _clipStr(x.teacher, 120), room: _clipStr(x.room, 60), max: _clipStr(x.max, 4)
+      };
+    });
+  }
+  return { kind: p.kind, at: Date.now(), meta: meta, items: items };
+}
+
+function _unihubLoadLocal() {
+  try {
+    var raw = JSON.parse(localStorage.getItem(UNIHUB_STORE_KEY) || 'null');
+    if(raw && typeof raw === 'object') {
+      ['grades','week','exams'].forEach(function(k){ if(raw[k] && Array.isArray(raw[k].items)) _unihubData[k] = raw[k]; });
+    }
+  } catch(e) {}
+}
+
+function _unihubSaveLocal() {
+  try { localStorage.setItem(UNIHUB_STORE_KEY, JSON.stringify(_unihubData)); } catch(e) {}
+}
+
+function _unihubDoc() {
+  var fb = window._fb;
+  return fb.doc(window._db, 'unihubPrivate', String(userData.userid));
+}
+
+// Окремий документ, а не поле в userSettings: ті налаштування пишуться
+// без merge і стерли б оцінки при першому ж збереженні дедлайнів.
+async function _unihubSaveRemote(kind) {
+  if(!window._db || !window._fb || !userData || !userData.userid) return;
+  try {
+    var patch = {}; patch[kind] = _unihubData[kind];
+    await window._fb.setDoc(_unihubDoc(), patch, { merge: true });
+  } catch(e) {
+    console.warn('[unihub] не вдалося зберегти в базу (лишається на цьому пристрої):', e && e.code || e);
+  }
+}
+
+async function _unihubLoadRemote() {
+  if(!window._db || !window._fb || !userData || !userData.userid) return;
+  try {
+    var snap = await window._fb.getDoc(_unihubDoc());
+    var d = (snap && snap.exists()) ? (snap.data() || {}) : {};
+    var changed = false;
+    ['grades','week','exams'].forEach(function(k){
+      var remote = d[k] && Array.isArray(d[k].items) ? d[k] : null;
+      var local = _unihubData[k];
+      if(remote && (!local || (remote.at || 0) > (local.at || 0))) {
+        _unihubData[k] = remote; changed = true;
+      } else if(local && (!remote || (local.at || 0) > (remote.at || 0))) {
+        // Перенесли ще до входу в StudentHub — тоді в базу воно не
+        // потрапило. Дописуємо тепер, щоб було й на інших пристроях.
+        _unihubSaveRemote(k);
+      }
+    });
+    if(changed) { _unihubSaveLocal(); _unihubRenderAll(); }
+  } catch(e) {
+    console.warn('[unihub] не вдалося прочитати з бази:', e && e.code || e);
+  }
+}
+
+function _unihubAccept(payload) {
+  var data = _unihubNormalize(payload);
+  if(!data) return null;
+  _unihubSyncStarted = 0;
+  _unihubData[data.kind] = data;
+  _unihubSaveLocal();
+  _unihubSaveRemote(data.kind);
+  _unihubRenderAll();
+  var what = { grades: 'оцінки', week: 'розклад тижня', exams: 'розклад сесії' }[data.kind];
+  _unihubToast('UniHub: перенесено ' + what + ' — ' + data.items.length + ' записів');
+  _unihubRenderSyncStatus('Готово: перенесено ' + what + ' — ' + data.items.length + ' записів.');
+  return data;
+}
+
+// Дані можуть прийти у щойно відкриту вкладку, де вікна з інструкцією
+// немає, — тоді без цього повідомлення не видно, що щось сталося.
+function _unihubToast(text) {
+  var t = document.createElement('div');
+  t.className = 'uhs-toast';
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(function(){ t.classList.add('out'); }, 3200);
+  setTimeout(function(){ t.remove(); }, 3800);
+}
+
+// Слухаємо лише UniHub. Повідомлення з будь-якого іншого сайту
+// ігноруються мовчки, навіть якщо за формою схожі.
+window.addEventListener('message', function(e){
+  if(e.origin !== UNIHUB_ORIGIN || !e.data || typeof e.data !== 'object') return;
+  if(e.data.type === 'unihub-ping') {
+    try { e.source.postMessage({ type: 'unihub-ready' }, UNIHUB_ORIGIN); } catch(err) {}
+    return;
+  }
+  if(e.data.source !== 'unihub-bridge') return;
+  var data = _unihubAccept(e.data.payload);
+  if(data) {
+    try { e.source.postMessage({ type: 'unihub-ok', kind: data.kind }, UNIHUB_ORIGIN); } catch(err) {}
+  }
+});
+
+// Сторінку відкрила закладка, бо StudentHub ще не було відкрито:
+// кажемо, що готові приймати, і прибираємо мітку з адреси.
+var _unihubSyncStarted = 0;
+(function(){
+  if(location.hash !== '#unihub-sync') return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
+  _unihubSyncStarted = Date.now();
+  if(window.opener) {
+    try { window.opener.postMessage({ type: 'unihub-ready' }, UNIHUB_ORIGIN); } catch(e) {}
+  }
+  // Деякі браузери (вбудовані в Telegram чи Instagram) відкривають сайт у
+  // тій самій вкладці, і зв'язок між вкладками рветься. Мовчати тоді не
+  // можна — інакше незрозуміло, чому нічого не з'явилося.
+  setTimeout(function(){
+    if(_unihubSyncStarted && Date.now() - _unihubSyncStarted < 60000) {
+      _unihubToast(window.opener
+        ? 'Дані з UniHub не дійшли. Натисни закладку ще раз.'
+        : 'Браузер відкрив StudentHub у тій самій вкладці, тож дані не передались. Спробуй у звичайному Chrome чи Safari.');
+    }
+  }, 6000);
+})();
+
+_unihubLoadLocal();
+// Сторінка оцінок є в розмітці з самого початку, тож малюємо одразу;
+// розклад сесії — коли побудується сторінка розкладу.
+document.addEventListener('DOMContentLoaded', function(){ renderUnihubGrades(); });
+if(document.readyState !== 'loading') setTimeout(function(){ renderUnihubGrades(); }, 0);
+
+function _unihubAgo(ts) {
+  if(!ts) return '';
+  return new Date(ts).toLocaleString('uk-UA', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+
+function _unihubParseWhen(s) {
+  var m = String(s || '').match(/(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if(!m) return 0;
+  return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime();
+}
+
+function _unihubEctsClass(e) {
+  e = String(e || '').toUpperCase();
+  if(/^[AB]$/.test(e)) return 'good';
+  if(/^[CDE]$/.test(e)) return 'mid';
+  if(/^F/.test(e)) return 'bad';
+  return '';
+}
+
+function _unihubModuleHtml(label, m) {
+  if(!m || (!m.marks.length && !m.current && (!m.total || m.total === '0') && (!m.mk || m.mk === '—'))) return '';
+  var parts = [];
+  if(m.marks.length) parts.push('<span class="uhg-marks">' + m.marks.map(function(x){ return '<b>' + escHtml(x) + '</b>'; }).join('') + '</span>');
+  if(m.current) parts.push('поточні ' + escHtml(m.current) + '/60');
+  if(m.mk && m.mk !== '—') parts.push('МК ' + escHtml(m.mk));
+  if(m.total && m.total !== '0') parts.push('разом <b>' + escHtml(m.total) + '</b>');
+  if(m.ects && m.ects !== '—') parts.push('<span class="uhg-ects ' + _unihubEctsClass(m.ects) + '">' + escHtml(m.ects) + '</span>');
+  return '<div class="uhg-mod"><span class="uhg-mod-label">' + escHtml(label) + '</span>' + parts.join(' · ') + '</div>';
+}
+
+function renderUnihubGrades() {
+  var el = document.getElementById('unihub-grades');
+  if(!el) return;
+  var g = _unihubData.grades;
+  if(!g || !g.items.length) {
+    el.innerHTML =
+      '<div class="uhg-empty">' +
+        '<div><b>Оцінки з UniHub</b><br><span>Журнал із модулями, МК та підсумком семестру — ті самі, що в електронній відомості.</span></div>' +
+        '<button class="btn a" type="button" onclick="openUnihubSync(\'grades\')">Підтягнути з UniHub</button>' +
+      '</div>';
+    return;
+  }
+  var m = g.meta || {};
+  var rows = g.items.map(function(x){
+    var fm = String(x.final || '').match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+    var score = fm ? fm[1] : (x.final || '—');
+    var ects = fm ? fm[2].trim() : '';
+    return '<div class="uhg-row">' +
+      '<div class="uhg-head">' +
+        '<div class="uhg-subj">' + escHtml(x.subject) + '</div>' +
+        '<div class="uhg-final"><b>' + escHtml(score) + '</b>' +
+          (ects ? ' <span class="uhg-ects ' + _unihubEctsClass(ects) + '">' + escHtml(ects) + '</span>' : '') + '</div>' +
+      '</div>' +
+      '<div class="uhg-sub">' + escHtml(x.control || '') + (x.teachers && x.teachers !== '—' ? ' · ' + escHtml(x.teachers) : '') +
+        (x.status ? ' · <span class="uhg-status">' + escHtml(x.status) + '</span>' : '') + '</div>' +
+      _unihubModuleHtml('Модуль 1', x.m1) +
+      _unihubModuleHtml('Модуль 2', x.m2) +
+    '</div>';
+  }).join('');
+  el.innerHTML =
+    '<div class="uhg-card">' +
+      '<div class="uhg-top">' +
+        '<div><b>Оцінки з UniHub</b>' +
+          '<div class="uhg-meta">' + escHtml([m.group, m.year, m.semester].filter(Boolean).join(' · ')) +
+            ' · оновлено ' + escHtml(_unihubAgo(g.at)) + '</div></div>' +
+        (m.average ? '<div class="uhg-avg">Середній<br><b>' + escHtml(m.average) + '</b></div>' : '') +
+      '</div>' +
+      rows +
+      '<div class="uhg-foot">Бали поточні: семестр ще йде, тож FX тут означає «ще не набрано», а не «не здав». ' +
+        '<button class="btn" type="button" onclick="openUnihubSync(\'grades\')">Оновити з UniHub</button></div>' +
+    '</div>';
+}
+
+function renderUnihubExams() {
+  var el = document.getElementById('unihub-exams');
+  if(!el) return;
+  var ex = _unihubData.exams;
+  if(!ex || !ex.items.length) {
+    el.innerHTML =
+      '<div class="uhg-empty uhg-empty-sm">' +
+        '<span><b>Розклад сесії</b> — екзамени й заліки твоєї групи з UniHub.</span>' +
+        '<button class="btn" type="button" onclick="openUnihubSync(\'exams\')">Підтягнути</button>' +
+      '</div>';
+    return;
+  }
+  var now = Date.now();
+  var items = ex.items.slice().sort(function(a, b){ return _unihubParseWhen(a.when) - _unihubParseWhen(b.when); });
+  el.innerHTML =
+    '<div class="uhg-card">' +
+      '<div class="uhg-top"><div><b>Сесія</b><div class="uhg-meta">' +
+        escHtml([ex.meta && ex.meta.group, ex.meta && ex.meta.semester].filter(Boolean).join(' · ')) +
+        ' · оновлено ' + escHtml(_unihubAgo(ex.at)) + '</div></div>' +
+        '<button class="btn" type="button" onclick="openUnihubSync(\'exams\')">Оновити</button></div>' +
+      items.map(function(x){
+        var t = _unihubParseWhen(x.when);
+        var days = t ? Math.ceil((t - now) / 86400000) : null;
+        var left = days === null ? '' : days < 0 ? 'минув' : days === 0 ? 'сьогодні' : days === 1 ? 'завтра' : 'через ' + days + ' дн.';
+        return '<div class="uhe-row' + (days !== null && days < 0 ? ' past' : '') + '">' +
+          '<div class="uhe-when"><b>' + escHtml(x.when) + '</b><span>' + escHtml(left) + '</span></div>' +
+          '<div class="uhe-body"><div><span class="uhe-type">' + escHtml(x.type) + '</span> ' + escHtml(x.subject) + '</div>' +
+            '<div class="uhg-sub">' + escHtml([x.teacher, x.room].filter(Boolean).join(' · ')) + '</div></div>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+}
+
+function _unihubRenderAll() {
+  renderUnihubGrades();
+  renderUnihubExams();
+  if(typeof _refreshLessonExtras === 'function') _refreshLessonExtras();
+}
+
+// Офіційне посилання з особистого тижня в UniHub. Збіг по предмету й
+// повному ПІБ викладача, а якщо вид заняття відомий з обох боків — і по
+// ньому: тоді це та сама пара, а не здогадка.
+function _unihubOfficialZoom(lesson) {
+  var w = _unihubData.week;
+  if(!w || !w.items.length || !lesson) return null;
+  var tk = _zoomNorm(lesson.teacher), sk = _zoomNorm(lesson.subject);
+  if(!tk || !sk) return null;
+  var hits = w.items.filter(function(x){
+    // Кнопка «Підключитись» в UniHub — це просто поле, яке заповнює
+    // викладач, і там трапляється що завгодно (в одного — профіль у
+    // Google Scholar). Посиланням на пару вважаємо тільки конференцію.
+    if(!x.url || !_ZOOM_HOST.test(x.url)) return false;
+    if(_zoomNorm(x.teacher) !== tk || _zoomNorm(x.subject) !== sk) return false;
+    return !x.kind || !lesson.kind || _zoomNorm(x.kind) === _zoomNorm(lesson.kind);
+  });
+  if(!hits.length) return null;
+  var urls = {}; hits.forEach(function(x){ urls[x.url] = 1; });
+  if(Object.keys(urls).length !== 1) return null;
+  var url = hits[0].url;
+  var idm = url.match(/zoom\.us\/j\/(\d{8,})/i);
+  return {
+    url: url, teacher: hits[0].teacher, subject: hits[0].subject, kind: hits[0].kind,
+    meetingId: idm ? idm[1].replace(/^(\d{3})(\d{3})(\d+)$/, '$1 $2 $3') : '',
+    passcode: '', course: 'UniHub — офіційне посилання'
+  };
+}
+
+var UNIHUB_PAGES = {
+  grades: { path: '/student/grades', title: '«Журнал оцінок здобувача»' },
+  week:   { path: '/dashboard', title: '«Головну» (там розклад тижня з посиланнями на пари)' },
+  exams:  { path: '/schedules/exam-schedule-group-view', title: '«Розклад екзаменів групи» і обери свою групу' }
+};
+
+function _unihubRenderSyncStatus(text) {
+  var el = document.getElementById('unihub-sync-status');
+  if(el) el.textContent = text;
+}
+
+function closeUnihubSync() {
+  var m = document.getElementById('unihub-sync-modal');
+  if(m) m.remove();
+}
+
+function copyUnihubBookmarklet(btn) {
+  var code = _unihubBookmarkletHref();
+  var done = function(){ var p = btn.textContent; btn.textContent = 'Скопійовано'; setTimeout(function(){ btn.textContent = p; }, 1500); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function(){ _copyZoomFallback(code, done); });
+  else _copyZoomFallback(code, done);
+}
+
+function openUnihubPage(kind) {
+  var p = UNIHUB_PAGES[kind] || UNIHUB_PAGES.grades;
+  // Через window.open, а не звичайне посилання: так у вкладки UniHub
+  // лишається зв'язок із цією, і дані повертаються сюди, а не в нову.
+  window.open(UNIHUB_ORIGIN + p.path, 'unihub');
+  _unihubRenderSyncStatus('Чекаю на дані з UniHub…');
+}
+
+function openUnihubSync(kind) {
+  closeUnihubSync();
+  var p = UNIHUB_PAGES[kind] || UNIHUB_PAGES.grades;
+  var wrap = document.createElement('div');
+  wrap.id = 'unihub-sync-modal';
+  wrap.className = 'uhs-overlay';
+  wrap.onclick = function(e){ if(e.target === wrap) closeUnihubSync(); };
+  wrap.innerHTML =
+    '<div class="uhs-box" role="dialog" aria-label="Перенести дані з UniHub">' +
+      '<div class="uhs-head"><b>Перенести з UniHub</b>' +
+        '<button type="button" class="uhs-x" onclick="closeUnihubSync()">✕</button></div>' +
+      '<ol class="uhs-steps">' +
+        '<li><b>Один раз додай закладку.</b> На комп\'ютері перетягни кнопку нижче на панель закладок. ' +
+          'На телефоні — створи будь-яку закладку, зміни її адресу й встав скопійований код.' +
+          '<div class="uhs-row"><a class="btn a" id="unihub-bookmarklet" draggable="true">→ StudentHub</a>' +
+          '<button class="btn" type="button" onclick="copyUnihubBookmarklet(this)">Скопіювати код</button></div></li>' +
+        '<li><b>Відкрий у UniHub</b> ' + escHtml(p.title) + '. Якщо ще не входив — увійди там.' +
+          '<div class="uhs-row"><button class="btn" type="button" onclick="openUnihubPage(\'' + kind + '\')">Відкрити UniHub ↗</button></div></li>' +
+        '<li><b>Натисни закладку «→ StudentHub»</b>, коли сторінка завантажиться. Дані з\'являться тут самі.</li>' +
+      '</ol>' +
+      '<div class="uhs-note">Закладка лише читає текст, який і так на екрані, і передає його тільки на цей сайт. ' +
+        'Пароль, cookies і токени вона не бачить. Перенесене видно тільки тобі.</div>' +
+      '<div class="uhs-status" id="unihub-sync-status"></div>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  // href ставимо властивістю, а не в розмітці: так код закладки не
+  // проходить через HTML-розбір і не ламається на лапках.
+  document.getElementById('unihub-bookmarklet').href = _unihubBookmarkletHref();
+  document.getElementById('unihub-bookmarklet').onclick = function(e){
+    e.preventDefault();
+    alert('Цю кнопку не треба натискати тут — перетягни її на панель закладок, а натискай уже на сторінці UniHub.');
+  };
+}
+
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape' && document.getElementById('unihub-sync-modal')) closeUnihubSync();
+});
 
 function _installScheduleSourceUi() {
   var shell = document.querySelector('#page-schedule .schedule-shell');
@@ -4379,6 +4899,9 @@ async function loadCourses() {
     if(sCourses) sCourses.textContent = courses.length;
     filterCourses();
     _zoomAutoCollect();
+    // До цього моменту Firebase уже знає, хто увійшов, — можна підтягнути
+    // перенесене з UniHub на іншому пристрої.
+    _unihubLoadRemote();
     // Розклад малюється раніше, ніж приходить список курсів, а кнопка
     // «Курс» без нього не з'являється. Хто вже відкрив розклад, так її
     // і не бачив до наступного перемикання групи.

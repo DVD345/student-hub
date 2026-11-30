@@ -76,6 +76,12 @@ service cloud.firestore {
     // інакше одногрупник із іншим набором курсів кнопок не побачить.
     match /zoomLinks/{id} { allow read, write: if isSignedIn(); }
 
+    // Те, що студент сам переніс з UniHub: оцінки, розклад сесії, тиждень.
+    // Тільки власник — без винятку навіть для адмінів: це особисті оцінки.
+    match /unihubPrivate/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
     // Налаштування користувача — кожен тільки своє
     match /userSettings/{userId} {
       allow read, write: if isSignedIn() && request.auth.uid == userId;

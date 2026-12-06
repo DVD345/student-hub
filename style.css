@@ -3378,3 +3378,30 @@ body.deadlines-resizing .dl-width-resizer::before {
 }
 
 .unihub-exams-below { margin-top:14px; }
+
+/* ── Головна: розкладка за шириною вмісту, а не вікна ──
+   Брейкпоінти сайту рахуються від ширини вікна, а вмісту лишається на
+   256 px менше — стільки бере бічне меню. При вікні ~900 px (браузер
+   поруч із бічною панеллю чи на половину екрана) сайт вважав це
+   десктопом і ставив дві колонки у 660 px, де привітання стискалося до
+   нуля й налазило на «Розмір шрифту». Контейнерні запити дивляться на
+   ширину самого блока, тож розкладка лишається правильною за будь-якого
+   співвідношення вікна й меню. */
+#page-dashboard { container-type:inline-size; container-name:dash; }
+.dash-hero { container-type:inline-size; container-name:hero; }
+
+/* Привітання й «Розмір шрифту» стоять поруч, лише коли місця досить обом;
+   інакше картка шрифту переноситься під привітання, а не тисне його. */
+.dash-hero-main { flex-wrap:wrap; }
+.dash-hero-copy { flex:1 1 15rem; min-width:min(100%, 15rem); }
+
+@container hero (max-width: 560px) {
+  .dash-hero-main { flex-direction:column; align-items:stretch; }
+  .dash-font-card { width:100%; max-width:none; min-width:0; flex:0 0 auto; }
+}
+
+@container dash (max-width: 820px) {
+  .dash-home { grid-template-columns:minmax(0, 1fr); }
+  .dash-col-left,
+  .dash-column-side { grid-column:auto; width:100%; }
+}

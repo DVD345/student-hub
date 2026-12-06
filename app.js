@@ -1994,7 +1994,6 @@ function _installScheduleUi() {
       '<span>Помітив помилку в розкладі чи не те посилання на пару? ',
       '<a href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener">Напиши на Patreon</a></span>',
     '</div>',
-    '<div id="unihub-exams"></div>',
     '<div class="schedule-shell">',
       '<div class="schedule-filter-card">',
         '<div class="schedule-filter-head">',
@@ -2027,7 +2026,10 @@ function _installScheduleUi() {
         '</div>',
       '</div>',
       '<div id="schedule-results" class="schedule-results"><div class="empty"><div class="emo">🗓</div><p>Натисни «Пошук», щоб підтягнути розклад.</p></div></div>',
-    '</div>'
+    '</div>',
+    // Сесія — під розкладом, а не над ним: тижневий розклад потрібен щодня,
+    // а екзамени раз на семестр, тож нагорі вони лише заважали.
+    '<div id="unihub-exams" class="unihub-exams-below"></div>'
   ].join('');
   pageChat.insertAdjacentElement('afterend', page);
 }

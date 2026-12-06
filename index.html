@@ -19,32 +19,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 <script>
-// PWA Manifest inline
-const APP_BUILD = '244';
-(function() {
-  try {
-    const prevBuild = localStorage.getItem('sh_build');
-    if (prevBuild !== APP_BUILD) {
-      localStorage.setItem('sh_build', APP_BUILD);
-      if ('caches' in window) {
-        caches.keys().then(keys => Promise.all(
-          keys.filter(k => /^sh-v\d+$/i.test(k)).map(k => caches.delete(k))
-        )).catch(() => {});
-      }
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(regs => {
-          regs.forEach(r => r.update().catch(() => {}));
-        }).catch(() => {});
-      }
-      if (sessionStorage.getItem('sh_build_reload_done') !== APP_BUILD) {
-        sessionStorage.setItem('sh_build_reload_done', APP_BUILD);
-        window.addEventListener('load', function() {
-          setTimeout(function() { location.reload(); }, 60);
-        }, { once: true });
-      }
-    }
-  } catch(e) {}
-})();
+const APP_BUILD = '245';
+// Раніше тут при кожній новій збірці (і при найпершому візиті) сторінка
+// після завантаження перезавантажувала себе ще раз — щоб обійти старий
+// кеш. Але свіжий index.html на той момент уже завантажений, а app.js і
+// style.css мають у адресі ?v=збірки й так приходять новими, тож
+// перезавантаження лише вдвічі подовжувало відкриття сайту.
+// Поки збережено вхід, форму не показуємо: автовхід триває кілька секунд,
+// і порожня форма з анімацією за цей час лише збиває з пантелику.
+try {
+  if (localStorage.getItem('sh_token') && localStorage.getItem('sh_gid')) {
+    document.documentElement.classList.add('auto-login');
+  }
+} catch (e) {}
 const _manifest = {
   name: "StudentHub",
   short_name: "StudentHub",
@@ -61,39 +48,12 @@ const _manifest = {
 const _mBlob = new Blob([JSON.stringify(_manifest)], {type:'application/manifest+json'});
 document.getElementById('pwa-manifest').href = URL.createObjectURL(_mBlob);
 
-// Service Worker
-if('serviceWorker' in navigator) {
-  const swCode = `
-const CACHE = 'sh-v244';
-const PRECACHE = ['./'];
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
-});
-self.addEventListener('fetch', e => {
-  if(e.request.method !== 'GET') return;
-  const url = new URL(e.request.url);
-  if(url.origin !== location.origin) return;
-  e.respondWith(
-    caches.match(e.request).then(cached => {
-      const fresh = fetch(e.request).then(r => {
-        if(r && r.status === 200) {
-          const clone = r.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-        }
-        return r;
-      }).catch(() => cached);
-      return cached || fresh;
-    })
-  );
-});
-`;
-  const swBlob = new Blob([swCode], {type:'application/javascript'});
-  const swUrl = URL.createObjectURL(swBlob);
+// Service worker — окремим файлом. З blob:-адреси, як було, браузери його
+// не реєструють, тож кешу й офлайну досі не було зовсім.
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(swUrl).catch(()=>{});
+    navigator.serviceWorker.register('sw.js?v=' + APP_BUILD)
+      .catch((e) => console.warn('[sw] не зареєструвався:', e && e.message));
   });
 }
 </script>
@@ -105,7 +65,7 @@ self.addEventListener('fetch', e => {
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="style.css?v=244">
+<link rel="stylesheet" href="style.css?v=245">
 <style>
 /* Prevent text selection during long-press on messages */
 .msg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -178,6 +138,7 @@ function _loadKaTeX() {
       <h1>Student<span>Hub</span></h1>
     </div>
 
+    <div class="auto-login-hint" aria-live="polite"><span class="auto-login-spin"></span>Входимо в StudentHub…</div>
     <div class="auth-box">
       <div class="field"><label>Логін від Moodle</label><input type="text" id="li" placeholder="Ваш логін" autocomplete="username"></div>
       <div class="field password-field"><label>Пароль від Moodle</label><input type="password" id="lp" placeholder="Ваш пароль" autocomplete="current-password"><button class="pass-toggle" type="button" id="pass-toggle" onclick="toggleLoginPassword()" aria-label="Показати пароль" aria-pressed="false">👁</button></div>
@@ -880,7 +841,7 @@ window._authInfo = function() {
 };
 </script>
 
-<script src="app.js?v=244"></script>
+<script src="app.js?v=245"></script>
 
 <div id="course-contents-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1000;overflow-y:auto;padding:16px;backdrop-filter:blur(4px);" onclick="if(event.target===this)closeCourseContents()">
   <div style="background:var(--bg2);border:1px solid var(--border);border-radius:16px;max-width:640px;margin:0 auto;overflow:hidden;">

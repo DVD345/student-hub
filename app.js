@@ -571,114 +571,155 @@ function toggleLoginPassword() {
 
 // ══════════════════════════════════════════════
 // LOGIN CANVAS ANIMATION
-// ✅ IMPROVEMENT 4: store RAF id, cancel on login
 // ══════════════════════════════════════════════
+// Фон екрана входу. Раніше він з'їдав близько 770 мс процесора за перші
+// секунди — більше, ніж усе інше разом, — бо щокадру наново малював
+// статичні рейки зі шпалами, сімдесят частинок по одній і світіння через
+// shadowBlur, шістдесят разів на секунду. І запускався для всіх, навіть
+// для тих, хто входить автоматично й форми не бачить, тож забирав
+// процесор саме тоді, коли запускався сайт.
+// Тепер: рейки малюються один раз у запасне полотно, частинки — пачками
+// за яскравістю, світіння — звичайним напівпрозорим колом, тридцять
+// кадрів на секунду, старт після першого показу сторінки й лише коли
+// форму справді видно. Без анімації взагалі — якщо так налаштовано в
+// системі (prefers-reduced-motion).
 var _loginRafId = null;
-(function() {
-  const canvas = document.getElementById('login-canvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  let W, H, particles = [], rails = [], trains = [];
-  const COLORS = ['#f0c040','#3a7fff','#38c870','#cccccc'];
+var _loginAnimStarted = false;
+function _startLoginAnim() {
+  if (_loginAnimStarted || window._loginAnimStop) return;
+  var canvas = document.getElementById('login-canvas');
+  if (!canvas || !canvas.getContext) return;
+  _loginAnimStarted = true;
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, particles = [], rails = [], trains = [];
+  var railLayer = document.createElement('canvas');
+  var COLORS = ['#f0c040', '#3a7fff', '#38c870', '#cccccc'];
+  var LEVELS = 6;
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function drawRails() {
+    railLayer.width = W; railLayer.height = H;
+    var rc = railLayer.getContext('2d');
+    rails.forEach(function (r) {
+      var dx = r.y2 - r.y1, dy = r.x1 - r.x2;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var ox = (dx / len) * 5, oy = (dy / len) * 5;
+      rc.strokeStyle = 'rgba(255,255,255,.035)'; rc.lineWidth = 1;
+      rc.beginPath(); rc.moveTo(r.x1, r.y1); rc.lineTo(r.x2, r.y2);
+      rc.moveTo(r.x1 + ox, r.y1 + oy); rc.lineTo(r.x2 + ox, r.y2 + oy); rc.stroke();
+      var steps = Math.floor(Math.sqrt(Math.pow(r.x2 - r.x1, 2) + Math.pow(r.y2 - r.y1, 2)) / 30);
+      rc.strokeStyle = 'rgba(255,255,255,.02)'; rc.lineWidth = 1.5;
+      rc.beginPath();
+      for (var i = 0; i <= steps; i++) {
+        var t = i / steps, sx = lerp(r.x1, r.x2, t), sy = lerp(r.y1, r.y2, t);
+        rc.moveTo(sx - oy * 1.2, sy - ox * 1.2);
+        rc.lineTo(sx + oy * 1.2 + ox, sy + ox * 1.2 + oy);
+      }
+      rc.stroke();
+    });
+  }
 
   function resize() {
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
-    buildRails();
-  }
-
-  function buildRails() {
     rails = [
-      {x1:0,y1:H*.15,x2:W,y2:H*.15},
-      {x1:0,y1:H*.38,x2:W,y2:H*.38},
-      {x1:0,y1:H*.6,x2:W,y2:H*.6},
-      {x1:0,y1:H*.82,x2:W,y2:H*.82},
-      {x1:0,y1:H*.7,x2:W,y2:H*.05},
-      {x1:0,y1:H,x2:W*.65,y2:0},
+      { x1: 0, y1: H * .15, x2: W, y2: H * .15 },
+      { x1: 0, y1: H * .38, x2: W, y2: H * .38 },
+      { x1: 0, y1: H * .6, x2: W, y2: H * .6 },
+      { x1: 0, y1: H * .82, x2: W, y2: H * .82 },
+      { x1: 0, y1: H * .7, x2: W, y2: H * .05 },
+      { x1: 0, y1: H, x2: W * .65, y2: 0 }
     ];
-    trains = rails.map((r,i) => ({
-      rail:r, t:Math.random(),
-      speed:(.0003+Math.random()*.0005)*(Math.random()>.5?1:-1),
-      color:COLORS[i%COLORS.length],
-      len:.07+Math.random()*.1
-    }));
-  }
-
-  function initParticles() {
-    particles = Array.from({length:70},()=>({
-      x:Math.random()*W, y:Math.random()*H,
-      r:.4+Math.random()*1.2,
-      phase:Math.random()*Math.PI*2,
-      speed:.005+Math.random()*.01,
-      dy:-.015-Math.random()*.04,
-    }));
-  }
-
-  function lerp(a,b,t){return a+(b-a)*t;}
-
-  function drawRail(r) {
-    const dx=r.y2-r.y1, dy=r.x1-r.x2;
-    const len=Math.sqrt(dx*dx+dy*dy)||1;
-    const ox=(dx/len)*5, oy=(dy/len)*5;
-    ctx.strokeStyle='rgba(255,255,255,.035)';
-    ctx.lineWidth=1;
-    ctx.beginPath(); ctx.moveTo(r.x1,r.y1); ctx.lineTo(r.x2,r.y2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(r.x1+ox,r.y1+oy); ctx.lineTo(r.x2+ox,r.y2+oy); ctx.stroke();
-    const steps=Math.floor(Math.sqrt((r.x2-r.x1)**2+(r.y2-r.y1)**2)/30);
-    for(let i=0;i<=steps;i++){
-      const t=i/steps;
-      const sx=lerp(r.x1,r.x2,t), sy=lerp(r.y1,r.y2,t);
-      ctx.strokeStyle='rgba(255,255,255,.02)';
-      ctx.lineWidth=1.5;
-      ctx.beginPath();
-      ctx.moveTo(sx-oy*1.2, sy-ox*1.2);
-      ctx.lineTo(sx+oy*1.2+ox, sy+ox*1.2+oy);
-      ctx.stroke();
+    trains = rails.map(function (r, i) {
+      return { rail: r, t: Math.random(), speed: (.0006 + Math.random() * .001) * (Math.random() > .5 ? 1 : -1),
+        color: COLORS[i % COLORS.length], len: .07 + Math.random() * .1 };
+    });
+    particles = [];
+    for (var i = 0; i < 70; i++) {
+      particles.push({ x: Math.random() * W, y: Math.random() * H, r: .4 + Math.random() * 1.2,
+        phase: Math.random() * Math.PI * 2, speed: .01 + Math.random() * .02, dy: -.03 - Math.random() * .08 });
     }
+    drawRails();
   }
 
   function drawTrain(tr) {
-    const r=tr.rail;
-    const t0=((tr.t%1)+1)%1;
-    const t1=((tr.t+tr.len)%1+1)%1;
-    const x0=lerp(r.x1,r.x2,t0),y0=lerp(r.y1,r.y2,t0);
-    const x1=lerp(r.x1,r.x2,t1),y1=lerp(r.y1,r.y2,t1);
-    const g=ctx.createLinearGradient(x0,y0,x1,y1);
-    g.addColorStop(0,'transparent');
-    g.addColorStop(.5,tr.color+'44');
-    g.addColorStop(1,tr.color+'bb');
-    ctx.beginPath(); ctx.strokeStyle=g; ctx.lineWidth=2;
-    ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x1,y1,2.5,0,Math.PI*2);
-    ctx.fillStyle=tr.color; ctx.shadowColor=tr.color; ctx.shadowBlur=12;
-    ctx.fill(); ctx.shadowBlur=0;
+    var r = tr.rail;
+    var t0 = ((tr.t % 1) + 1) % 1, t1 = ((tr.t + tr.len) % 1 + 1) % 1;
+    var x0 = lerp(r.x1, r.x2, t0), y0 = lerp(r.y1, r.y2, t0);
+    var x1 = lerp(r.x1, r.x2, t1), y1 = lerp(r.y1, r.y2, t1);
+    var g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, 'transparent'); g.addColorStop(.5, tr.color + '44'); g.addColorStop(1, tr.color + 'bb');
+    ctx.beginPath(); ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.fillStyle = tr.color + '22'; ctx.beginPath(); ctx.arc(x1, y1, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = tr.color; ctx.beginPath(); ctx.arc(x1, y1, 2.5, 0, Math.PI * 2); ctx.fill();
   }
 
-  function tick() {
-    // ✅ Check stop flag before scheduling next frame
-    if(window._loginAnimStop) { _loginRafId = null; return; }
-    ctx.clearRect(0,0,W,H);
-    particles.forEach(p=>{
-      p.phase+=p.speed; p.y+=p.dy;
-      if(p.y<0){p.y=H;p.x=Math.random()*W;}
-      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fillStyle=`rgba(255,255,255,${Math.abs(Math.sin(p.phase))*.35})`;
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+    // Частинки однієї яскравості — одним шляхом: шість заливок замість сімдесяти.
+    var buckets = [];
+    for (var b = 0; b < LEVELS; b++) buckets.push([]);
+    particles.forEach(function (p) {
+      p.phase += p.speed; p.y += p.dy;
+      if (p.y < 0) { p.y = H; p.x = Math.random() * W; }
+      var a = Math.abs(Math.sin(p.phase));
+      buckets[Math.min(LEVELS - 1, Math.floor(a * LEVELS))].push(p);
+    });
+    buckets.forEach(function (list, b) {
+      if (!list.length) return;
+      ctx.fillStyle = 'rgba(255,255,255,' + (((b + .5) / LEVELS) * .35).toFixed(3) + ')';
+      ctx.beginPath();
+      list.forEach(function (p) { ctx.moveTo(p.x + p.r, p.y); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); });
       ctx.fill();
     });
-    rails.forEach(drawRail);
-    trains.forEach(tr=>{ tr.t+=tr.speed; drawTrain(tr); });
-    const sy=(Date.now()*.00004%1)*H;
-    const sg=ctx.createLinearGradient(0,sy-80,0,sy+80);
-    sg.addColorStop(0,'transparent');
-    sg.addColorStop(.5,'rgba(240,192,64,.018)');
-    sg.addColorStop(1,'transparent');
-    ctx.fillStyle=sg; ctx.fillRect(0,sy-80,W,160);
-    _loginRafId = requestAnimationFrame(tick);
+    ctx.drawImage(railLayer, 0, 0);
+    trains.forEach(function (tr) { tr.t += tr.speed; drawTrain(tr); });
+    var sy = (Date.now() * .00004 % 1) * H;
+    var sg = ctx.createLinearGradient(0, sy - 80, 0, sy + 80);
+    sg.addColorStop(0, 'transparent'); sg.addColorStop(.5, 'rgba(240,192,64,.018)'); sg.addColorStop(1, 'transparent');
+    ctx.fillStyle = sg; ctx.fillRect(0, sy - 80, W, 160);
   }
 
-  window.addEventListener('resize',()=>{resize();initParticles();});
-  resize(); initParticles(); tick();
+  var last = 0;
+  function tick(now) {
+    if (window._loginAnimStop) { _loginRafId = null; return; }
+    _loginRafId = requestAnimationFrame(tick);
+    // Тридцять кадрів на секунду: для повільного фону різниці не видно,
+    // а роботи вдвічі менше.
+    if (now - last < 33) return;
+    last = now;
+    frame();
+  }
+
+  window.addEventListener('resize', function () { resize(); if (reduced) frame(); });
+  resize();
+  if (reduced) { frame(); return; }
+  _loginRafId = requestAnimationFrame(tick);
+}
+
+// Стартуємо, коли сторінку вже показано, — не забираючи процесор у
+// першого малювання. І лише якщо форму видно: при автовході її немає.
+(function () {
+  function go() {
+    if (document.documentElement.classList.contains('auto-login')) return;
+    _startLoginAnim();
+  }
+  if (document.readyState === 'complete') setTimeout(go, 0);
+  else window.addEventListener('load', function () { setTimeout(go, 0); }, { once: true });
 })();
+
+// Автовхід не вдався (або вихід з акаунта) — повертаємо форму й фон.
+function _autoLoginDone() {
+  document.documentElement.classList.remove('auto-login');
+  var login = document.getElementById('screen-login');
+  if (login && login.classList.contains('active')) {
+    window._loginAnimStop = false;
+    _loginAnimStarted = false;
+    _startLoginAnim();
+  }
+}
 
 // The upgrade used to be attempted at exactly two points - fresh login
 // and the happy path of auto-login. Every other way into the app (an
@@ -9933,6 +9974,9 @@ function doLogout(){
   localStorage.removeItem('sh_token');localStorage.removeItem('sh_gid');localStorage.removeItem('sh_creds');
   document.getElementById('screen-app').classList.remove('active');
   document.getElementById('screen-login').classList.add('active');
+  // Після виходу форма має бути видна, навіть якщо сесія починалась з
+  // автовходу, коли її ховали.
+  _autoLoginDone();
 }
 
 function showGuestLock(show, sectionName) {
@@ -9961,15 +10005,23 @@ function showGuestLock(show, sectionName) {
 const sv=localStorage.getItem('sh_token'),sgid=localStorage.getItem('sh_gid');
 if(sv&&sgid){
   token=sv;
+  // Firebase вантажиться окремим модулем; чекаємо його лише там, де він
+  // справді потрібен.
+  const whenFirebase=()=>new Promise(res=>{
+    (function wait(){ if(window._fb&&window._db) res(); else setTimeout(wait,100); })();
+  });
   const tryAutoLogin=async()=>{
-    if(!window._fb||!window._db){setTimeout(tryAutoLogin,300);return;}
-    const {doc,getDoc}=window._fb;
     const cachedGroup=localStorage.getItem('sh_cache_group');
     if(cachedGroup){try{const cg=JSON.parse(cachedGroup);if(cg.id===sgid)group=cg;}catch(e){}}
     try{
+      // Перевірка токена в Moodle Firebase не потребує, тож запускаємо її
+      // одразу, паралельно із завантаженням Firebase, а не після нього.
       const ctrl=new AbortController();
       const tid=setTimeout(()=>ctrl.abort(),5000);
-      const testR=await fetch(MOODLE+'/webservice/rest/server.php?wstoken='+sv+'&wsfunction=core_webservice_get_site_info&moodlewsrestformat=json',{signal:ctrl.signal});
+      const testP=fetch(MOODLE+'/webservice/rest/server.php?wstoken='+sv+'&wsfunction=core_webservice_get_site_info&moodlewsrestformat=json',{signal:ctrl.signal});
+      await whenFirebase();
+      const {doc,getDoc}=window._fb;
+      const testR=await testP;
       clearTimeout(tid);
       let testD;
       try { testD = await testR.json(); } catch(e) { testD = {errorcode:'parseerror'}; }
@@ -9998,10 +10050,17 @@ if(sv&&sgid){
         showErr('Вашу групу було видалено або об\'єднано. Увійдіть знову — групу буде визначено з Moodle.');
       }
     }catch(e){
-      if(group.id||cachedGroup)await _offlineLogin(sgid);
+      if(group.id||cachedGroup){ await whenFirebase(); await _offlineLogin(sgid); }
     }
   };
-  setTimeout(tryAutoLogin,500);
+  // Раніше тут стояло пів секунди очікування просто так — перед тим, як
+  // узагалі почати вхід. Тепер одразу. А якщо сайт так і не відкрився
+  // (токен протух, групи немає, мережа впала), повертаємо форму входу.
+  // initApp ставить _loginAnimStop на самому початку, ще до анімації
+  // переходу, — за ним і видно, що сайт уже відкривається.
+  const appShown=()=>{ const a=document.getElementById('screen-app'); return !!window._loginAnimStop || !!(a&&a.classList.contains('active')); };
+  tryAutoLogin().finally(()=>{ if(!appShown()) _autoLoginDone(); });
+  setTimeout(()=>{ if(!appShown()) _autoLoginDone(); }, 20000);
 }
 
 // `reason` distinguishes the two ways we end up here. They look the same

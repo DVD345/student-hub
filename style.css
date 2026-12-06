@@ -3405,3 +3405,21 @@ body.deadlines-resizing .dl-width-resizer::before {
   .dash-col-left,
   .dash-column-side { grid-column:auto; width:100%; }
 }
+
+/* Автовхід: поки сайт перевіряє збережений вхід, замість форми — коротке
+   «Входимо…». Форма повертається, якщо вхід не вдався. */
+.auto-login-hint { display:none; }
+html.auto-login #screen-login .auth-box,
+html.auto-login #screen-login .login-security,
+html.auto-login #screen-login .login-patreon-inline { display:none; }
+html.auto-login #screen-login .auto-login-hint {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  margin:18px auto 0; font-size:14px; font-weight:600; color:var(--text2);
+}
+.auto-login-spin {
+  width:16px; height:16px; border-radius:50%;
+  border:2px solid var(--border); border-top-color:var(--accent);
+  animation:autoLoginSpin .8s linear infinite;
+}
+@keyframes autoLoginSpin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .auto-login-spin { animation:none; } }

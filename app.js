@@ -842,6 +842,9 @@ async function _initAppOnce() {
   if(!_offlineMode && token) await syncMoodle();
 
   listenFiles(); listenMats(); setupChatRooms(); _startGlobalMessageListener(); _startIncomingDmListener();
+  // Оцінки й сесія з UniHub — живим стеженням, незалежно від того, чи
+  // відповів Moodle.
+  _startUnihubSync();
   if (canAdmin()) listenAdminData();
   loadNotes();
   loadNotifications();
@@ -3189,6 +3192,7 @@ async function refreshZoomLinks(btn) {
 var UNIHUB_ORIGIN = 'https://unihub.kart.edu.ua';
 var UNIHUB_STORE_KEY = 'sh_unihub_data_v1';
 var _unihubData = { grades: null, week: null, exams: null };
+var _unihubLocalOwner = '';
 
 // Версія закладки. Піднімати, коли змінюється її код: StudentHub
 // порівнює й підказує оновити закладку, якщо вона застаріла.
@@ -3525,13 +3529,35 @@ function _unihubLoadLocal() {
   try {
     var raw = JSON.parse(localStorage.getItem(UNIHUB_STORE_KEY) || 'null');
     if(raw && typeof raw === 'object') {
+      _unihubLocalOwner = raw.owner || '';
       ['grades','week','exams'].forEach(function(k){ if(raw[k] && Array.isArray(raw[k].items)) _unihubData[k] = raw[k]; });
     }
   } catch(e) {}
 }
 
+// У копії на пристрої зберігаємо, чия вона: ключ спільний для всіх, хто
+// входив на цьому пристрої, і без мітки наступний студент побачив би
+// оцінки попереднього.
 function _unihubSaveLocal() {
-  try { localStorage.setItem(UNIHUB_STORE_KEY, JSON.stringify(_unihubData)); } catch(e) {}
+  try {
+    var owner = (userData && userData.userid) ? String(userData.userid) : (_unihubLocalOwner || '');
+    localStorage.setItem(UNIHUB_STORE_KEY, JSON.stringify({ owner: owner, grades: _unihubData.grades, week: _unihubData.week, exams: _unihubData.exams }));
+  } catch(e) {}
+}
+
+// Копія з пристрою належить іншому акаунту — прибираємо, щойно стало
+// відомо, хто увійшов.
+function _unihubCheckOwner() {
+  var me = (userData && userData.userid) ? String(userData.userid) : '';
+  if(!me || !_unihubLocalOwner || _unihubLocalOwner === me) return;
+  _unihubClearLocal();
+}
+
+function _unihubClearLocal() {
+  _unihubData = { grades: null, week: null, exams: null };
+  _unihubLocalOwner = '';
+  try { localStorage.removeItem(UNIHUB_STORE_KEY); } catch(e) {}
+  _unihubRenderAll();
 }
 
 function _unihubDoc() {
@@ -3551,35 +3577,84 @@ async function _unihubSaveRemote(kind) {
     var patch = {}; patch[_unihubField(kind)] = _unihubData[kind];
     await window._fb.setDoc(_unihubDoc(), patch, { merge: true });
   } catch(e) {
-    console.warn('[unihub] не вдалося зберегти в базу (лишається на цьому пристрої):', e && e.code || e);
+    _unihubSyncError(e);
   }
 }
 
-async function _unihubLoadRemote() {
-  if(!window._db || !window._fb || !userData || !userData.userid) return;
+// Якщо база не пускає, дані лишаються тільки на цьому пристрої. Раніше
+// про це писалося лише в консоль — і виглядало як «телефон показує
+// старе». Тепер кажемо прямо, один раз за сесію.
+var _unihubSyncWarned = false;
+function _unihubSyncError(err) {
+  console.warn('[unihub] синхронізація між пристроями недоступна:', err && err.code || err);
+  if(_unihubSyncWarned) return;
+  _unihubSyncWarned = true;
+  var denied = err && err.code === 'permission-denied';
+  var admin = typeof userRole !== 'undefined' && /admin/.test(String(userRole));
+  _unihubToast(denied && admin
+    ? 'Оцінки не синхронізуються між пристроями: у правилах Firestore немає блоку unihubPrivate. Опублікуй firestore.rules.'
+    : 'Оцінки поки зберігаються лише на цьому пристрої — синхронізація між пристроями тимчасово недоступна.', 9000);
+}
+
+// Живе стеження за особистим документом. Раніше дані з бази читалися
+// один раз і лише після успішної відповіді Moodle зі списком курсів — а
+// Moodle регулярно віддає 403, і тоді синхронізації просто не було.
+// Таблиця оцінок і зовсім не перечитувалась, якщо на пристрої вже була
+// хоч якась копія. Тепер зміни з комп'ютера доходять на телефон одразу,
+// навіть коли він відкритий, а хто новіший — вирішує час зміни.
+var _unihubUnsub = null;
+function _startUnihubSync() {
+  if(_unihubUnsub || !window._db || !window._fb || !userData || !userData.userid) return;
+  _unihubCheckOwner();
   try {
-    var snap = await window._fb.getDoc(_unihubDoc());
-    var d = (snap && snap.exists()) ? (snap.data() || {}) : {};
-    var changed = false;
-    ['grades','week','exams'].forEach(function(k){
-      var raw = d[_unihubField(k)] || d[k];
-      var remote = raw && Array.isArray(raw.items) ? raw : null;
-      var local = _unihubData[k];
-      if(remote && (!local || (remote.at || 0) > (local.at || 0))) {
-        _unihubData[k] = remote; changed = true;
-      } else if(local && (!remote || (local.at || 0) > (remote.at || 0))) {
-        // Перенесли ще до входу в StudentHub — тоді в базу воно не
-        // потрапило. Дописуємо тепер, щоб було й на інших пристроях.
-        _unihubSaveRemote(k);
+    _unihubUnsub = window._fb.onSnapshot(_unihubDoc(), function(snap){
+      // Відлуння власного запису, ще не підтвердженого сервером.
+      if(snap.metadata && snap.metadata.hasPendingWrites) return;
+      var d = snap.exists() ? (snap.data() || {}) : {};
+      var changed = false;
+
+      ['grades','week','exams'].forEach(function(k){
+        var raw = d[_unihubField(k)] || d[k];
+        var remote = raw && Array.isArray(raw.items) ? raw : null;
+        var local = _unihubData[k];
+        if(remote && (!local || (remote.at || 0) > (local.at || 0))) {
+          _unihubData[k] = remote; changed = true;
+        } else if(local && (!remote || (local.at || 0) > (remote.at || 0))) {
+          // Перенесли тут, поки база була недоступна, — доносимо.
+          _unihubSaveRemote(k);
+        }
+      });
+      if(changed) _unihubSaveLocal();
+
+      var book = d.gradebook;
+      if(!_grLoaded && !_grSubjects.length) _grLocalLoad();
+      if(book && Array.isArray(book.subjects) && (+book.updatedAt || 0) > _grBookAt) {
+        _grBookApply(book);
+        _grLoaded = true;
+        _grLocalSave();
+        changed = true;
+      } else if(!book && _grSubjects.length && _grBookAt) {
+        // Таблиця є лише на цьому пристрої — віддаємо її в базу.
+        _grFireSave();
       }
-    });
-    if(changed) {
-      _unihubSaveLocal();
-      if(_unihubData.grades && _grLoaded && _grApplyUnihub()) _grFireSave();
-      _unihubRenderAll();
-    }
+
+      // Журнал UniHub новіший за той, що влито в таблицю, — вливаємо. Якщо
+      // його вже влив інший пристрій, мітка в таблиці з бази це покаже, і
+      // повторного запису (а з ним — пінг-понгу між пристроями) не буде.
+      var g = _unihubData.grades;
+      if(g && g.items && g.items.length && (g.at || 0) > _grBookUhAt) {
+        if(_grApplyUnihub()) { _grFireSave(); changed = true; }
+      }
+
+      if(changed) {
+        _unihubRenderAll();
+        if(typeof renderGradesTable === 'function' && document.getElementById('grades-list')) renderGradesTable();
+      }
+    }, function(err){ _unihubUnsub = null; _unihubSyncError(err); });
+    if(typeof unsubs !== 'undefined' && Array.isArray(unsubs)) unsubs.push(function(){ if(_unihubUnsub) _unihubUnsub(); _unihubUnsub = null; });
   } catch(e) {
-    console.warn('[unihub] не вдалося прочитати з бази:', e && e.code || e);
+    _unihubUnsub = null;
+    console.warn('[unihub] не вдалося запустити синхронізацію:', e && e.message);
   }
 }
 
@@ -5111,7 +5186,7 @@ async function loadCourses() {
     _zoomAutoCollect();
     // До цього моменту Firebase уже знає, хто увійшов, — можна підтягнути
     // перенесене з UniHub на іншому пристрої.
-    _unihubLoadRemote();
+    _startUnihubSync();
     // Розклад малюється раніше, ніж приходить список курсів, а кнопка
     // «Курс» без нього не з'являється. Хто вже відкрив розклад, так її
     // і не бачив до наступного перемикання групи.
@@ -5969,12 +6044,31 @@ var _grExtraItems = [];  // manually entered items not synced from Moodle: ку�
 
 // ── storage ──
 function _grKey(){ return 'sh_gr5_'+(userData.userid||'x'); }
+// Коли таблицю востаннє змінювали (будь-де) і журнал UniHub якого моменту
+// в неї вже влито. За першим пристрої вирішують, у кого новіше; за другим —
+// чи треба вливати журнал ще раз (інакше пристрої пересилали б одне одному
+// ту саму таблицю без кінця).
+var _grBookAt = 0;
+var _grBookUhAt = 0;
+
+function _grBookPayload(){
+  var deletedArr={};
+  Object.keys(_grDeletedIds).forEach(function(k){deletedArr[k]=[..._grDeletedIds[k]];});
+  return {subjects:_grSubjects,deletedIds:deletedArr,ratingExtra:_grRatingExtra,extraItems:_grExtraItems,updatedAt:_grBookAt,uhAt:_grBookUhAt};
+}
+function _grBookApply(d){
+  _grSubjects=Array.isArray(d.subjects)?d.subjects:[];
+  var di=d.deletedIds||{};
+  _grDeletedIds={};
+  Object.keys(di).forEach(function(k){_grDeletedIds[k]=new Set(di[k]);});
+  _grRatingExtra=parseFloat(d.ratingExtra)||0;
+  _grExtraItems=Array.isArray(d.extraItems)?d.extraItems:[];
+  _grBookAt=+d.updatedAt||0;
+  _grBookUhAt=+d.uhAt||0;
+}
+
 function _grLocalSave(){
-  try{
-    var deletedArr={};
-    Object.keys(_grDeletedIds).forEach(function(k){deletedArr[k]=[..._grDeletedIds[k]];});
-    localStorage.setItem(_grKey(), JSON.stringify({subjects:_grSubjects,deletedIds:deletedArr,ratingExtra:_grRatingExtra,extraItems:_grExtraItems}));
-  }catch(e){}
+  try{ localStorage.setItem(_grKey(), JSON.stringify(_grBookPayload())); }catch(e){}
 }
 function _grLocalLoad(){
   try{
@@ -5988,11 +6082,7 @@ function _grLocalLoad(){
       return;
     }
     if(Array.isArray(d.subjects)){
-      _grSubjects=d.subjects;
-      var di=d.deletedIds||{};
-      Object.keys(di).forEach(function(k){_grDeletedIds[k]=new Set(di[k]);});
-      _grRatingExtra=parseFloat(d.ratingExtra)||0;
-      _grExtraItems=Array.isArray(d.extraItems)?d.extraItems:[];
+      _grBookApply(d);
       _grLoaded=(_grSubjects.length>0);
     }
   }catch(e){}
@@ -6004,20 +6094,17 @@ function _grLocalLoad(){
 // Старе поле стираємо лише після того, як нове місце успішно записане,
 // щоб не втратити оцінки, поки нові правила ще не опубліковані.
 async function _grFireSave(){
+  _grBookAt=Date.now();
   _grLocalSave();
   if(!window._db||!userData.userid) return;
   const {doc,setDoc}=window._fb;
   var uid=String(userData.userid);
-  var deletedArr={};
-  Object.keys(_grDeletedIds).forEach(function(k){deletedArr[k]=[..._grDeletedIds[k]];});
-  var book={subjects:_grSubjects,deletedIds:deletedArr,ratingExtra:_grRatingExtra,extraItems:_grExtraItems,updatedAt:Date.now()};
   try{
-    await setDoc(doc(window._db,'unihubPrivate',uid),{gradebook:book},{merge:true});
+    await setDoc(doc(window._db,'unihubPrivate',uid),{gradebook:_grBookPayload()},{merge:true});
   }catch(e){
-    // Найімовірніше, правило для unihubPrivate ще не опубліковане. У
-    // загальнодоступний users/{id} оцінки більше не пишемо — лишаються
-    // на цьому пристрої, доки правило не з'явиться.
-    console.warn('[grades] не вдалося зберегти в особистий документ (лишаються на пристрої):', e&&e.code||e);
+    // У загальнодоступний users/{id} оцінки більше не пишемо — лишаються
+    // на цьому пристрої, і про це треба сказати, а не мовчати.
+    _unihubSyncError(e);
     return;
   }
   var flag='sh_gr_moved_'+uid;
@@ -6044,13 +6131,10 @@ async function _grFireLoad(){
       const snap=await getDoc(doc(window._db,'users',uid));
       if(snap.exists()&&snap.data().grades&&Array.isArray(snap.data().grades.subjects)) d=snap.data().grades;
     }
-    if(d){
-      _grSubjects=d.subjects;
-      var di=d.deletedIds||{};
-      _grDeletedIds={};
-      Object.keys(di).forEach(function(k){_grDeletedIds[k]=new Set(di[k]);});
-      _grRatingExtra=parseFloat(d.ratingExtra)||0;
-      _grExtraItems=Array.isArray(d.extraItems)?d.extraItems:[];
+    // Беремо з бази, лише якщо там новіше: інакше свіжа правка на цьому
+    // пристрої, ще не долетіла до бази, затерлася б старою копією.
+    if(d && ((+d.updatedAt||0) > _grBookAt || !_grSubjects.length)){
+      _grBookApply(d);
       _grLoaded=true;
       _grLocalSave();
     }
@@ -6231,6 +6315,9 @@ function _grApplyUnihub(){
     return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
   });
   _grLoaded = true;
+  // Запам'ятовуємо, який журнал уже влито: інші пристрої за цією міткою
+  // зрозуміють, що вливати його вдруге не треба.
+  _grBookUhAt = g.at || Date.now();
   return true;
 }
 
@@ -6409,10 +6496,14 @@ async function loadGrades(force){
   // там ті самі предмети під іншими назвами й неофіційні бали. Кнопка 🔄
   // у такому разі запускає синхронізацію з UniHub.
   if(_unihubData && _unihubData.grades && _unihubData.grades.items.length){
-    _grApplyUnihub();
+    // Зберігаємо лише тоді, коли влили новіший журнал. Раніше таблиця
+    // записувалась при кожному відкритті сторінки — і пристрій, на який
+    // ще не дійшли зміни з іншого, затирав їх своєю старою копією з
+    // новішою датою.
+    if((_unihubData.grades.at || 0) > _grBookUhAt && _grApplyUnihub()) _grFireSave();
     renderUnihubGrades();
     renderGradesTable();
-    _grFireSave();
+    _startUnihubSync();
     if(force) openUnihubSync('grades');
     return;
   }
@@ -9956,6 +10047,9 @@ function doLogout(){
   if(_onlineUnsub){_onlineUnsub();_onlineUnsub=null;}
   if(_pinnedUnsub)_pinnedUnsub();
   unsubs=[];token='';userData={};allDl=[];courses=[];group={};userRole='student';cachedFiles=[];cachedMats=[];
+  // Оцінки й сесія з UniHub — теж: вони лишаються в базі й повернуться
+  // при наступному вході, а на пристрої їх не має бачити наступний.
+  try { _unihubClearLocal(); _grSubjects = []; _grLoaded = false; _grBookAt = 0; _grBookUhAt = 0; } catch(e) {}
   // The remembered id and role must not outlive the account that owns
   // them, or the next person to sign in on this device inherits them.
   try { ['sh_uid','sh_role','sh_role_uid','sh_name'].forEach(function(k){ localStorage.removeItem(k); }); } catch(e) {}

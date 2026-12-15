@@ -3423,3 +3423,24 @@ html.auto-login #screen-login .auto-login-hint {
 }
 @keyframes autoLoginSpin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .auto-login-spin { animation:none; } }
+
+/* Шкала оцінювання під таблицею оцінок. Кольори ті самі, якими _grColor
+   підсвічує бали: від 90, від 75, від 60 і нижче. */
+.grade-scale { margin-top:18px; background:var(--card); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; }
+.grade-scale h3 { padding:11px 14px; font-size:calc(14px * var(--ui-font-scale)); font-weight:700; color:var(--text); }
+.grade-scale table { width:100%; border-collapse:collapse; font-size:calc(12.5px * var(--ui-font-scale)); line-height:1.45; color:var(--text); }
+.grade-scale th, .grade-scale td { padding:8px 12px; border-top:1px solid var(--border); text-align:left; vertical-align:middle; }
+.grade-scale thead th { background:var(--bg3); color:var(--text2); font-size:calc(11px * var(--ui-font-scale)); font-weight:700; }
+.grade-scale tbody th { border-right:1px solid var(--border); font-weight:700; }
+.grade-scale .gs-pts { text-align:center; white-space:nowrap; font-weight:700; }
+.grade-scale .gs-ects, .grade-scale thead th:nth-child(n+3) { text-align:center; }
+.grade-scale .gs-ects span { font-weight:800; }
+.gs-good .gs-ects span, .gs-good th b { color:var(--success); }
+.gs-ok .gs-ects span, .gs-ok th b { color:var(--accent); }
+.gs-mid .gs-ects span, .gs-mid th b { color:var(--warning); }
+.gs-bad .gs-ects span, .gs-bad th b { color:var(--accent2); }
+@media (max-width:520px) {
+  .grade-scale th, .grade-scale td { padding:7px 6px; }
+  .grade-scale table { font-size:calc(11.5px * var(--ui-font-scale)); }
+  .grade-scale thead th { font-size:calc(10px * var(--ui-font-scale)); }
+}

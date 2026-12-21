@@ -67,7 +67,30 @@ function openSafeUrl(url) {
   if(!url || url === '#') return;
   var raw = String(url).trim();
   if(!/^(https?:|mailto:|tel:)/i.test(raw)) return;
+  if(openQuizLink(raw)) return;
   window.open(raw, '_blank', 'noopener,noreferrer');
+}
+
+// Тест Moodle відкриваємо у себе (quiz.js). Файл великий і потрібен
+// рідко, тож вантажиться з першим відкритим тестом. Не вийшло — звичайне
+// посилання на Moodle, як і було.
+var _quizScript = null;
+function openQuizLink(url) {
+  var m = /^https:\/\/do\.kart\.edu\.ua\/mod\/quiz\/view\.php\?(?:[^#]*&)?id=(\d+)/.exec(String(url || ''));
+  if(!m || !token || _guestMode) return false;
+  if(!_quizScript) {
+    _quizScript = new Promise(function(ok, fail){
+      var s = document.createElement('script');
+      s.src = 'quiz.js?v=' + (typeof APP_BUILD !== 'undefined' ? APP_BUILD : '1');
+      s.onload = ok; s.onerror = fail;
+      document.head.appendChild(s);
+    });
+  }
+  _quizScript.then(function(){ StudentQuiz.open(+m[1], url); }, function(){
+    _quizScript = null;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  });
+  return true;
 }
 
 const SAFE_UPLOAD_EXTS = new Set(['png','jpg','jpeg','gif','webp','pdf','doc','docx','xls','xlsx','ppt','pptx','txt','zip']);
@@ -1472,6 +1495,8 @@ function _setupDeadlinesToolbar() {
         '<button class="btn" type="button" id="module-week-toggle" onclick="toggleModuleWeekMode()">Увімкнути режим</button>' +
         '<span id="module-week-state" class="tag">Неактивний</span>' +
       '</div>' +
+      '<div id="module-week-auto" class="acad-note"></div>' +
+      '<div class="dl-settings-subtitle">Свої дати, якщо відрізняються</div>' +
       '<div class="dl-settings-dates">' +
         '<label class="dl-settings-date"><span>Початок</span><input type="date" id="module-week-start" onchange="saveModuleWeekSettings()"></label>' +
         '<label class="dl-settings-date"><span>Кінець</span><input type="date" id="module-week-end" onchange="saveModuleWeekSettings()"></label>' +
@@ -4960,10 +4985,11 @@ function _ccModule(m) {
   var desc = m.modname === 'url' ? '' : _ccSanitize(m.description || '');
 
   return '<div class="cc-mod">' +
-    '<a class="cc-mod-head" href="' + escHtml(link) + '" target="_blank" rel="noopener">' +
+    '<a class="cc-mod-head" href="' + escHtml(link) + '" target="_blank" rel="noopener"' +
+      (m.modname === 'quiz' ? ' onclick="return !openQuizLink(this.href)"' : '') + '>' +
       '<span class="cc-ico">' + (_CC_ICO[m.modname] || '📌') + '</span>' +
       '<span class="cc-name">' + escHtml(m.name || m.modname) + '</span>' +
-      '<span class="cc-arrow">↗</span>' +
+      (m.modname === 'quiz' && token ? '<span class="cc-badge">пройти тут</span>' : '<span class="cc-arrow">↗</span>') +
     '</a>' +
     (badges ? '<div class="cc-badges">' + badges + '</div>' : '') +
     (desc ? '<div class="cc-desc">' + desc + '</div>' : '') +
@@ -4980,6 +5006,10 @@ function closeCourseContents() {
 // інакше клавіша «спрацьовує» там, де нічого не відбувається.
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Escape') return;
+  // Калькулятор і вміст курсу одночасно не відкриваються, тож порядок
+  // перевірки значення не має.
+  var calc = document.getElementById('rating-calc-modal');
+  if(calc && calc.style.display !== 'none') { closeRatingCalc(); return; }
   var modal = document.getElementById('course-contents-modal');
   if(modal && modal.style.display !== 'none') closeCourseContents();
 });
@@ -4992,7 +5022,7 @@ async function openCourseContents(courseId, el, nameOverride) {
   var body = document.getElementById('cc-body');
   document.getElementById('cc-title').textContent = courseName;
   body.innerHTML = '<div class="loading"><div class="spinner"></div>Завантаження...</div>';
-  modal.style.display = 'block';
+  modal.style.display = 'flex';
   try {
     var sections = await moodlePost('core_course_get_contents', { courseid: courseId });
     if(!Array.isArray(sections)) {
@@ -5497,13 +5527,137 @@ function _todayYmd() {
     String(d.getDate()).padStart(2, '0');
 }
 
+// ── ГРАФІК ОСВІТНЬОГО ПРОЦЕСУ 2026/2027 ──
+// Переписано з офіційного графіка денної форми («М» — модуль, «С» — сесія):
+// https://kart.edu.ua/osvita/portal-rz
+// Восени в усіх бакалаврів тижні однакові; навесні різняться випускні
+// курси, у магістрів свій графік. Групу, якої в графіку немає, не
+// вгадуємо: для неї лишаються дати, введені вручну.
+// Наступного навчального року блок треба оновити — до того часу сайт
+// просто не показуватиме дат, а не показуватиме торішні.
+var ACAD_SRC = 'https://kart.edu.ua/wp-content/uploads/2026/08/grafik-denna-26-27.pdf';
+var ACAD_FIRST_YEAR = 26;   // вересень 2026
+var _AC_BAC_1  = { mod: [['2026-10-26','2026-10-31'], ['2026-12-14','2026-12-19']], ses: [['2026-12-21','2027-01-02']] };
+var _AC_BAC_2  = { mod: [['2027-03-29','2027-04-03'], ['2027-05-17','2027-05-22']], ses: [['2027-05-24','2027-06-05']] };
+// Випускники, які навесні вчаться десять тижнів: без модуля, з окремим
+// тижнем модуля та з тижнем, де модуль і сесія йдуть разом.
+var _AC_GRAD_NONE = { mod: [], ses: [['2027-04-19','2027-05-01']] };
+var _AC_GRAD_MOD  = { mod: [['2027-04-19','2027-04-24']], ses: [['2027-04-26','2027-05-01']] };
+var _AC_GRAD_BOTH = { mod: [['2027-04-19','2027-04-24']], ses: [['2027-04-19','2027-05-01']] };
+var _AC_GRAD_WEEK = { mod: _AC_BAC_2.mod, ses: [['2027-05-24','2027-05-29']] };
+var _AC_MAG_1  = { mod: [['2026-11-16','2026-11-21'], ['2027-01-04','2027-01-09']], ses: [['2027-01-11','2027-01-23']] };
+var _AC_MAG_2  = { mod: [['2027-04-12','2027-04-17'], ['2027-05-31','2027-06-05']], ses: [['2027-06-07','2027-06-19']] };
+
+function _acList(str, plan, into) {
+  str.split(' ').forEach(function(c){ into[c] = plan; });
+  return into;
+}
+var _AC_GRAD_FULL = {};
+_acList('ТКРТ ТШІ СКС ОКСКРП БКМ ПЦБ ГЗ ЗС ОПМ БМ', _AC_GRAD_NONE, _AC_GRAD_FULL);
+_acList('ЛЛГ ВРС ВТІ ЕТ МВТ ЕРТ', _AC_GRAD_MOD, _AC_GRAD_FULL);
+_acList('ОПУТ МКТ ОМП ТСЛ ІТМ МОА УПЕП', _AC_GRAD_BOTH, _AC_GRAD_FULL);
+_acList('АКІТР ЦБ БОПЗТ ОАО ФС М ЕП ПТБД МЕ П ПАМЛ', _AC_BAC_2, _AC_GRAD_FULL);
+_acList('ЕМ', _AC_GRAD_WEEK, _AC_GRAD_FULL);
+var _AC_GRAD_SHORT = {};
+_acList('ТКРТ ОКСКРП ПЦБ ГЗ БМ ЗС', _AC_GRAD_NONE, _AC_GRAD_SHORT);
+_acList('ЕРТ МВТ ЛЛГ ВТІ ЕЕ', _AC_GRAD_MOD, _AC_GRAD_SHORT);
+_acList('ОПУТ МОА', _AC_GRAD_BOTH, _AC_GRAD_SHORT);
+_acList('АКІТР М ЕП П ФС', _AC_BAC_2, _AC_GRAD_SHORT);
+_acList('ТЕ', _AC_GRAD_WEEK, _AC_GRAD_SHORT);
+var _AC_MAG_LAST = {
+  'ЕРТ':   { mod: [['2026-12-28','2027-01-02']], ses: [['2026-12-28','2027-01-09']] },
+  'ЕК':    { mod: [], ses: [['2026-12-28','2027-01-09']] },
+  'АКІТР': { mod: [], ses: [['2027-01-11','2027-01-23']] }
+};
+
+// Номер групи все й каже: 1xx — бакалавр, 13x — скорочений термін,
+// 2xx — магістр, 22x — науковий магістр; Д24 — денна, вступ 2024 року.
+function _acadPlan(groupName) {
+  var m = /(\d)(\d)\d\s*-\s*([А-ЯІЇЄҐ]+)\s*-\s*Д\s*(\d\d)(?!\d)/.exec(String(groupName || '').toUpperCase());
+  if(!m) return null;
+  var level = m[1], kind = m[2], code = m[3], course = ACAD_FIRST_YEAR - (+m[4]) + 1;
+  var parts = [], partial = false;
+  if(level === '1' && course >= 1 && course <= 4) {
+    var last = kind === '3' ? 3 : 4;
+    if(course > last) return null;
+    parts.push(_AC_BAC_1);
+    var spring = course < last ? _AC_BAC_2 : (kind === '3' ? _AC_GRAD_SHORT : _AC_GRAD_FULL)[code];
+    if(spring) parts.push(spring); else partial = true;
+  } else if(level === '2' && course === 1) {
+    parts.push(_AC_MAG_1, _AC_MAG_2);
+  } else if(level === '2' && course === 2) {
+    if(kind === '2') parts.push(_AC_MAG_1);
+    else if(_AC_MAG_LAST[code]) parts.push(_AC_MAG_LAST[code]);
+  }
+  if(!parts.length) return null;
+  return {
+    partial: partial,   // весни цієї групи в графіку немає
+    mod: parts.reduce(function(a, p){ return a.concat(p.mod); }, []),
+    ses: parts.reduce(function(a, p){ return a.concat(p.ses); }, [])
+  };
+}
+
+function _acadMyPlan() {
+  return _acadPlan(typeof group !== 'undefined' && group && group.name);
+}
+
+// Перший проміжок, що ще не скінчився: поточний або найближчий.
+function _acadNext(list, today) {
+  return (list || []).filter(function(p){ return p[1] >= today; })[0] || null;
+}
+
+function _acadSpan(p) {
+  var f = function(ymd, withMonth){
+    return new Date(ymd + 'T12:00:00').toLocaleDateString('uk-UA', withMonth ? {day:'numeric', month:'long'} : {day:'numeric'});
+  };
+  return (p[0].slice(0, 7) === p[1].slice(0, 7) ? f(p[0], false) + '–' : f(p[0], true) + ' – ') + f(p[1], true);
+}
+
+// Свої дати мають перевагу, поки не минули; далі знову діє графік —
+// інакше введений восени тиждень вимикав би автоматику назавжди.
+function _moduleWeekOwn() {
+  return !!(_moduleWeekStart && _moduleWeekEnd && _moduleWeekEnd >= _todayYmd());
+}
+function _moduleWeekCurrent() {
+  if(_moduleWeekOwn()) return [_moduleWeekStart, _moduleWeekEnd];
+  var plan = _acadMyPlan();
+  return plan ? _acadNext(plan.mod, _todayYmd()) : null;
+}
+
 function _isModuleWeekActive() {
   if(_moduleWeekManual) return true;
-  if(_moduleWeekStart && _moduleWeekEnd) {
-    var today = _todayYmd();
-    return today >= _moduleWeekStart && today <= _moduleWeekEnd;
-  }
-  return false;
+  var w = _moduleWeekCurrent();
+  var today = _todayYmd();
+  return !!w && today >= w[0] && today <= w[1];
+}
+
+// Смужка над дедлайнами: що зараз або що от-от почнеться. Коли до
+// модуля чи сесії далеко, її немає — порожнього нагадування не треба.
+var ACAD_SOON_DAYS = 14;
+function renderAcadBanner() {
+  var el = document.getElementById('dl-acad');
+  if(!el) return;
+  var today = _todayYmd();
+  var plan = _acadMyPlan();
+  var mod = _moduleWeekCurrent();
+  var ses = plan ? _acadNext(plan.ses, today) : null;
+  var on = function(p){ return p && p[0] <= today; };
+  var days = function(p){ return Math.round((new Date(p[0] + 'T12:00:00') - new Date(today + 'T12:00:00')) / 86400000); };
+  var soon = function(p){ return p && !on(p) && days(p) <= ACAD_SOON_DAYS; };
+  var when = function(p){ var n = days(p); return n === 1 ? 'завтра' : 'через ' + n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'день' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'дні' : 'днів')); };
+  var rows = [];
+  var row = function(live, ico, title, p){
+    rows.push('<div class="acad-row' + (live ? ' on' : '') + '"><span aria-hidden="true">' + ico + '</span>' +
+      '<b>' + title + '</b><span>' + escHtml(_acadSpan(p)) + (live ? '' : ' · ' + when(p)) + '</span></div>');
+  };
+  if(on(mod)) row(true, '📘', 'Зараз модульний тиждень', mod);
+  if(on(ses)) row(true, '🎓', 'Зараз сесія', ses);
+  if(soon(mod)) row(false, '📘', 'Модульний тиждень', mod);
+  if(soon(ses)) row(false, '🎓', 'Сесія', ses);
+  el.innerHTML = rows.length
+    ? '<div class="acad-bar"><div class="acad-rows">' + rows.join('') + '</div>' +
+      (plan ? '<a href="' + escHtml(ACAD_SRC) + '" target="_blank" rel="noopener">графік ↗</a>' : '') + '</div>'
+    : '';
 }
 
 function _isModuleDeadline(d) {
@@ -5515,10 +5669,14 @@ function _isModuleDeadline(d) {
 // ці межі; якщо їх немає, а режим увімкнено вручну, тижнем вважаємо
 // найближчі сім днів.
 function _moduleWeekRange() {
-  if(_moduleWeekStart && _moduleWeekEnd) {
+  var w = _moduleWeekCurrent();
+  var today = _todayYmd();
+  // Режим, увімкнений руками, не чекає на тиждень із графіка, до якого
+  // може бути ще кілька місяців, — тоді діють найближчі сім днів.
+  if(w && (_moduleWeekOwn() || w[0] <= today)) {
     return [
-      new Date(_moduleWeekStart + 'T00:00:00').getTime() / 1000,
-      new Date(_moduleWeekEnd + 'T23:59:59').getTime() / 1000
+      new Date(w[0] + 'T00:00:00').getTime() / 1000,
+      new Date(w[1] + 'T23:59:59').getTime() / 1000
     ];
   }
   if(_moduleWeekManual) {
@@ -5560,6 +5718,18 @@ function _refreshDeadlineSettingsUi() {
     stateEl.textContent = _isModuleWeekActive() ? 'Активний' : 'Неактивний';
     stateEl.className = 'tag ' + (_isModuleWeekActive() ? 'y' : '');
   }
+  var autoEl = document.getElementById('module-week-auto');
+  if(autoEl) {
+    var plan = _acadMyPlan();
+    var next = plan && _acadNext(plan.mod, _todayYmd());
+    autoEl.innerHTML = _moduleWeekOwn()
+      ? 'Діють твої дати. Щоб повернути графік університету, очисти їх.'
+      : (next ? 'За графіком університету: <b>' + escHtml(_acadSpan(next)) + '</b>. Вмикається саме.'
+              : (plan && plan.partial ? 'Весняних дат для твоєї групи в графіку немає — введи їх вручну.'
+              : plan ? 'За графіком університету модульних тижнів цього навчального року більше немає.'
+                      : 'Для твоєї групи дат у графіку немає — введи їх вручну.'));
+  }
+  renderAcadBanner();
 }
 
 function saveModuleWeekSettings() {
@@ -6355,7 +6525,10 @@ function grSetRatingExtra(val){
   var n=parseFloat(val);
   _grRatingExtra=isNaN(n)?0:Math.max(0,n);
   _grFireSave();
-  renderRatingCalc();
+  // Лише підсумок: якщо перемалювати все вікно, поле, у яке саме вводять,
+  // зникає разом із курсором, а на телефоні ще й ховається клавіатура.
+  var sum=document.getElementById('rc-summary');
+  if(sum) sum.innerHTML=_ratingSummaryHtml();
 }
 function grAddExtraItem(){
   var nameEl=document.getElementById('gr-extra-name');
@@ -6409,16 +6582,9 @@ function closeRatingCalc(){
   var m=document.getElementById('rating-calc-modal');
   if(m) m.style.display='none';
 }
-function renderRatingCalc(){
-  var el=document.getElementById('rating-calc');
-  if(!el) return;
-  if(!_grSubjects.length){
-    el.innerHTML='<div class="empty" style="padding:24px 0;"><div class="emo">🎓</div><p>Спершу завантажте оцінки — тоді зʼявиться калькулятор</p></div>';
-    return;
-  }
+function _ratingSummaryHtml(){
   var r=_calcRating();
   var untyped=_grVisibleSubjects().filter(function(s){return !_grExamType(s);});
-
   var statCard=function(label,value,sub){
     return '<div style="flex:1;min-width:120px;background:var(--bg3);border-radius:12px;padding:10px 12px;">'+
       '<div style="font-size:11px;color:var(--text2);margin-bottom:2px;">'+label+'</div>'+
@@ -6426,7 +6592,30 @@ function renderRatingCalc(){
       (sub?'<div style="font-size:10.5px;color:var(--text2);margin-top:1px;">'+sub+'</div>':'')+
     '</div>';
   };
-
+  return '<div style="text-align:center;padding:6px 0 16px;">'+
+      '<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Загальний рейтинговий бал</div>'+
+      '<div style="font-size:42px;font-weight:800;line-height:1;color:'+_grColor(r.Rc,100)+';">'+r.Rc.toFixed(2)+'</div>'+
+    '</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">'+
+      statCard('Rекр · екзамени',r.Rekr.toFixed(2),r.examCount+' предм. × 0.81')+
+      statCard('Rз · заліки',r.Rz.toFixed(2),r.zalikCount+' предм. × 0.10')+
+      statCard('Rгнд · доп. бали',r.Rgnd.toFixed(2),'макс. 9')+
+    '</div>'+
+    (r.eligibleForBoost ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--success);margin-bottom:10px;">✅&nbsp;<span>Прохідний рівень для <b>підвищеної стипендії</b> (≥82 без Rгнд, кожен екзамен ≥90, кожен залік ≥75)</span></div>' : '')+
+    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>');
+}
+function renderRatingCalc(){
+  var el=document.getElementById('rating-calc');
+  if(!el) return;
+  // Недописане в полях «Курсові, практика» не губимо: вікно перемальовується
+  // від кожного натискання «Екзамен/Залік».
+  var draft=['gr-extra-name','gr-extra-grade','gr-extra-type'].map(function(id){
+    var f=document.getElementById(id); return f?[id,f.value]:null;
+  }).filter(Boolean);
+  if(!_grSubjects.length){
+    el.innerHTML='<div class="empty" style="padding:24px 0;"><div class="emo">🎓</div><p>Спершу завантажте оцінки — тоді зʼявиться калькулятор</p></div>';
+    return;
+  }
   var segBtn=function(sid,type,label,activeColor){
     var active=_grExamType(_grFind(sid))===type;
     return '<button onclick="grSetExamType(\''+escHtml(sid)+'\',\''+type+'\')" style="flex:1;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;border:none;border-right:1px solid rgba(255,255,255,.08);background:'+(active?activeColor:'transparent')+';color:'+(active?'#fff':'var(--text2)')+';">'+label+'</button>';
@@ -6449,17 +6638,7 @@ function renderRatingCalc(){
   }).join('');
 
   el.innerHTML =
-    '<div style="text-align:center;padding:6px 0 16px;">'+
-      '<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Загальний рейтинговий бал</div>'+
-      '<div style="font-size:42px;font-weight:800;line-height:1;color:'+_grColor(r.Rc,100)+';">'+r.Rc.toFixed(2)+'</div>'+
-    '</div>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">'+
-      statCard('Rекр · екзамени',r.Rekr.toFixed(2),r.examCount+' предм. × 0.81')+
-      statCard('Rз · заліки',r.Rz.toFixed(2),r.zalikCount+' предм. × 0.10')+
-      statCard('Rгнд · доп. бали',r.Rgnd.toFixed(2),'макс. 9')+
-    '</div>'+
-    (r.eligibleForBoost ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--success);margin-bottom:10px;">✅&nbsp;<span>Прохідний рівень для <b>підвищеної стипендії</b> (≥82 без Rгнд, кожен екзамен ≥90, кожен залік ≥75)</span></div>' : '')+
-    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
+    '<div id="rc-summary">'+_ratingSummaryHtml()+'</div>'+
     '<div style="display:flex;align-items:center;gap:10px;background:var(--bg3);border-radius:12px;padding:10px 12px;margin-bottom:16px;">'+
       '<label style="font-size:12.5px;color:var(--text2);flex:1;">Rгнд: сума балів за науку/спорт/громадську діяльність</label>'+
       '<input type="number" min="0" value="'+(_grRatingExtra||0)+'" oninput="grSetRatingExtra(this.value)" style="width:70px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:var(--bg2);color:var(--text);font-size:13px;text-align:center;">'+
@@ -6483,6 +6662,7 @@ function renderRatingCalc(){
     '</div>'+
     '<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Предмети — оберіть тип</div>'+
     rows;
+  draft.forEach(function(d){ var f=document.getElementById(d[0]); if(f) f.value=d[1]; });
 }
 
 // ── Moodle load ──
@@ -10039,6 +10219,7 @@ var filesSearchQuery='';
 
 // ── LOGOUT ──
 function doLogout(){
+  if(window.StudentQuiz) StudentQuiz.reset();
   unsubs.forEach(u=>u());
   if(chatUnsub)chatUnsub();
   if(_userSettingsUnsub)_userSettingsUnsub();
@@ -10744,6 +10925,7 @@ renderDl = function(list, el) {
 // ── applyDlFilter — враховуємо overrides при фільтрації ──
 var _origApplyDlFilter = applyDlFilter;
 applyDlFilter = function() {
+  renderAcadBanner();
   const q=(document.getElementById('dl-q')||{value:''}).value.toLowerCase();
   const f=(document.getElementById('dl-f')||{value:'active'}).value;
   const now = Date.now()/1000;

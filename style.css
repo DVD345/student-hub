@@ -3499,14 +3499,25 @@ body.mq-lock { overflow:hidden; }
 .mq-sheet.mq-busy .mq-foot, .mq-sheet.mq-busy .mq-chips, .mq-sheet.mq-busy .sheet-body { opacity:.55; pointer-events:none; }
 .mq-timer { font-variant-numeric:tabular-nums; font-weight:800; font-size:16px; padding:6px 10px; border-radius:10px; background:var(--bg3); }
 .mq-timer.low { color:#fff; background:#c0392b; }
-.mq-chips { display:flex; gap:6px; flex-shrink:0; overflow-x:auto; padding:10px 16px; border-bottom:1px solid var(--border); position:relative; }
+.mq-chips { display:flex; gap:6px; flex-shrink:0; overflow-x:auto; padding:10px 16px 8px; position:relative; }
 .mq-chips[hidden], .mq-foot[hidden], .mq-timer[hidden] { display:none; }
 .mq-chip {
   flex-shrink:0; min-width:38px; height:38px; padding:0 8px; border-radius:10px; cursor:pointer;
   background:transparent; border:1px solid var(--border); color:var(--text); font-weight:700; font-family:inherit;
 }
-.mq-chip.ok { background:color-mix(in srgb, var(--success) 22%, transparent); border-color:color-mix(in srgb, var(--success) 45%, transparent); }
-.mq-chip.here { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+/* Відповідь є — залито й з галочкою, немає — порожній пунктир: різницю
+   видно й без кольору. Де ти зараз — риска знизу, вона не сперечається
+   зі станом відповіді. */
+.mq-chip { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:4px; border:1px dashed var(--text2); }
+.mq-chip i { font-style:normal; font-size:12px; line-height:1; }
+.mq-chip i:empty { display:none; }
+.mq-chip.ok { background:var(--success); border:1px solid var(--success); color:#06140b; }
+.mq-chip.part { border:1px solid var(--warning); background:color-mix(in srgb, var(--warning) 20%, transparent); }
+.mq-chip.here::after { content:''; position:absolute; left:4px; right:4px; bottom:-6px; height:3px; border-radius:2px; background:var(--accent); }
+.mq-tally { display:flex; flex-wrap:wrap; gap:4px 16px; flex-shrink:0; padding:8px 16px; border-bottom:1px solid var(--border); font-size:calc(12.5px * var(--ui-font-scale)); color:var(--text); }
+.mq-tally[hidden] { display:none; }
+.mq-tally .yes { color:var(--success); font-weight:700; }
+.mq-tally .part { color:var(--warning); font-weight:700; }
 .mq { margin-bottom:22px; }
 .mq-head { display:flex; justify-content:space-between; gap:10px; margin-bottom:8px; font-size:calc(13px * var(--ui-font-scale)); }
 .mq-mark { color:var(--text2); }

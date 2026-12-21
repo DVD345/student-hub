@@ -336,6 +336,7 @@ function status(text, bad) {
 function markDirty() {
   if(!S || !S.live) return;
   S.dirty = true;
+  paintChips();
   status('Зберігаю…');
   clearTimeout(S.saveTimer);
   S.saveTimer = setTimeout(autosave, 2500);
@@ -427,14 +428,16 @@ function buildUi() {
   var acts = el('div', 'mq-acts');
   foot.append(save, acts);
   foot.hidden = true;
-  box.append(head, chips, body, foot);
+  var tally = el('div', 'mq-tally');
+  tally.hidden = true;
+  box.append(head, chips, tally, body, foot);
   ov.appendChild(box);
   ov.addEventListener('click', function(e){ if(e.target === ov && S && !S.live) close(); });
   body.addEventListener('input', markDirty);
   body.addEventListener('change', markDirty);
   document.body.appendChild(ov);
   ov.style.display = 'flex';
-  return { ov: ov, box: box, title: title, timer: timer, chips: chips, body: body, foot: foot, save: save, acts: acts };
+  return { ov: ov, box: box, title: title, timer: timer, chips: chips, tally: tally, body: body, foot: foot, save: save, acts: acts };
 }
 
 function clearBody() { S.ui.body.replaceChildren(); S.ui.body.scrollTop = 0; }
@@ -455,7 +458,7 @@ function setLive(on) {
     clearTimeout(S.saveTimer);
     clearInterval(S.tick);
     S.ui.timer.hidden = true;
-    S.ui.chips.hidden = true;
+    S.ui.chips.hidden = S.ui.tally.hidden = true;
   }
 }
 function showMessage(text) {
@@ -709,37 +712,95 @@ function refreshChips() {
     var qs = (r.questions || []).filter(function(q){ return q.type !== 'description'; });
     if(qs.length < 2) return;
     S.ui.chips.replaceChildren();
+    S.chipState = {};
     qs.forEach(function(q){
       var page = S.slotPage[q.slot];
-      var b = el('button', 'mq-chip' + (answered(q) ? ' ok' : '') + (page === S.page ? ' here' : ''), String(q.questionnumber || q.number || q.slot));
+      var num = String(q.questionnumber || q.number || q.slot);
+      var b = el('button', 'mq-chip' + (page === S.page ? ' here' : ''), num);
       b.type = 'button';
-      b.title = plain(q.status);
+      b.dataset.slot = q.slot;
+      b.dataset.num = num;
+      if(page === S.page) b.setAttribute('aria-current', 'true');
+      b.appendChild(el('i'));
+      S.chipState[q.slot] = stateOf(q);
       b.addEventListener('click', function(){ if(page !== S.page) goPage(page); });
       S.ui.chips.appendChild(b);
     });
     S.ui.chips.hidden = false;
+    paintChips();
     var here = S.ui.chips.querySelector('.here');
     if(here) S.ui.chips.scrollLeft = here.offsetLeft - S.ui.chips.clientWidth / 2;
   }).catch(function(){});
 }
-function answered(q) { return !/^(todo|invalid|notstarted|unprocessed)$/.test(q.state || 'todo'); }
+
+// Чи є відповідь: 'yes', 'part' (дано не все) або 'no'. До здачі Moodle
+// надсилає stateclass, а поле state — лише коли вже можна показувати
+// правильність; спиратися тільки на state означало вважати всі питання
+// порожніми.
+function stateOf(q) {
+  var st = String(q.stateclass || q.state || '');
+  if(/^(invalidanswer|invalid)$/.test(st)) return 'part';
+  if(!st || /^(notyetanswered|notanswered|todo|notstarted|unprocessed|gaveup|blocked)$/.test(st)) return 'no';
+  return 'yes';
+}
+function answered(q) { return stateOf(q) === 'yes'; }
+
+// Те саме для питання, що зараз на екрані, — просто з полів, щоб номер
+// змінювався від дотику, а не після відповіді сервера.
+function stateOnScreen(box) {
+  var filled = 0, total = 0, groups = {};
+  box.querySelectorAll('input[name],select[name],textarea[name]').forEach(function(f){
+    if(f.type === 'hidden') return;
+    if(f.type === 'radio' || f.type === 'checkbox') {
+      var key = f.type === 'radio' ? f.name : 'checkbox';
+      groups[key] = groups[key] || (f.checked && f.value !== '-1');
+      return;
+    }
+    total++;
+    if(f.tagName === 'SELECT' ? (f.value !== '' && f.value !== '0') : f.value.trim() !== '') filled++;
+  });
+  Object.keys(groups).forEach(function(k){ total++; if(groups[k]) filled++; });
+  return !filled ? 'no' : (filled < total ? 'part' : 'yes');
+}
+
+var CHIP = { yes: ['ok', '✓', 'є відповідь'], part: ['part', '…', 'відповідь неповна'], no: ['', '', 'без відповіді'] };
+function paintChips() {
+  if(!S || !S.chipState) return;
+  S.ui.body.querySelectorAll('.mq[data-slot]:not([data-skip])').forEach(function(box){
+    if(S.chipState[box.dataset.slot]) S.chipState[box.dataset.slot] = stateOnScreen(box);
+  });
+  var count = { yes: 0, part: 0, no: 0 };
+  S.ui.chips.querySelectorAll('.mq-chip').forEach(function(b){
+    var st = S.chipState[b.dataset.slot], c = CHIP[st];
+    count[st]++;
+    b.classList.toggle('ok', st === 'yes');
+    b.classList.toggle('part', st === 'part');
+    b.querySelector('i').textContent = c[1];
+    b.title = 'Питання ' + b.dataset.num + ': ' + c[2];
+    b.setAttribute('aria-label', b.title);
+  });
+  S.ui.tally.replaceChildren(el('span', 'yes', '✓ Відповіли: ' + count.yes));
+  if(count.part) S.ui.tally.appendChild(el('span', 'part', '… Неповні: ' + count.part));
+  S.ui.tally.appendChild(el('span', '', count.no ? 'Без відповіді: ' + count.no : 'Усі питання пройдено'));
+  S.ui.tally.hidden = false;
+}
 
 async function showSummary() {
   var r = await call('mod_quiz_get_attempt_summary', pre({ attemptid: S.attempt.id }));
   S.view = 'summary';
   clearBody();
-  S.ui.chips.hidden = true;
+  S.ui.chips.hidden = S.ui.tally.hidden = true;
   var qs = (r.questions || []).filter(function(q){ return q.type !== 'description'; });
   var empty = qs.filter(function(q){ return !answered(q); });
   var body = S.ui.body;
   body.appendChild(el('p', empty.length ? 'mq-warn' : 'mq-msg', empty.length
-    ? 'Без відповіді: ' + empty.map(function(q){ return q.questionnumber || q.number || q.slot; }).join(', ')
+    ? 'Без відповіді або неповні: ' + empty.map(function(q){ return q.questionnumber || q.number || q.slot; }).join(', ')
     : 'На всі питання є відповідь.'));
   var list = el('div', 'mq-attempts');
   var free = S.quiz.navmethod !== 'sequential' && S.attempt.state !== 'overdue';
   qs.forEach(function(q){
     var row = el('div', 'mq-attempt');
-    row.append(el('span', '', 'Питання ' + (q.questionnumber || q.number || q.slot)), el('span', answered(q) ? 'mq-yes' : 'mq-no', plain(q.status) || (answered(q) ? 'Є відповідь' : 'Немає відповіді')));
+    row.append(el('span', '', 'Питання ' + (q.questionnumber || q.number || q.slot)), el('span', answered(q) ? 'mq-yes' : 'mq-no', { yes: '✓ Є відповідь', part: '… Неповна', no: 'Без відповіді' }[stateOf(q)]));
     if(free) row.appendChild(btn('Відкрити', '', function(){ busy(function(){ return loadPage(S.slotPage[q.slot]); }); }));
     list.appendChild(row);
   });

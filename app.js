@@ -6572,7 +6572,7 @@ function _ratingSummaryHtml(){
     (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
     // Раніше курсову доводилося вписувати вручну; тепер вона приходить сама.
     (_grVisibleSubjects().some(function(s){return _grIsUh(s)&&s._unihub.work;}) && (_grExtraItems||[]).some(function(it){return _grIsWork(it.name);})
-      ? '<div style="background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже є в списку предметів з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
+      ? '<div style="background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже прийшла з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
 }
 function renderRatingCalc(){
   var el=document.getElementById('rating-calc');
@@ -6591,7 +6591,21 @@ function renderRatingCalc(){
     return '<button onclick="grSetExamType(\''+escHtml(sid)+'\',\''+type+'\')" style="flex:1;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;border:none;border-right:1px solid rgba(255,255,255,.08);background:'+(active?activeColor:'transparent')+';color:'+(active?'#fff':'var(--text2)')+';">'+label+'</button>';
   };
 
-  var rows=_grVisibleSubjects().map(function(s){
+  // Курсові з UniHub — у своєму блоці, поруч із вписаними вручну, а не
+  // серед предметів: там вони виглядали повтором предмета.
+  var isWork=function(s){return _grIsUh(s)&&s._unihub.work;};
+  var works=_grVisibleSubjects().filter(isWork).map(function(s){
+    var fg=_grComputeFinal(s), off=_grExamType(s)==='excluded';
+    var title=String(s.name).replace(/\s*\(курсов[^)]*\)\s*$/i,'');
+    return '<div class="rc-work'+(off?' off':'')+'">'+
+      '<div class="rc-work-name"><b title="'+escHtml(title)+'">'+escHtml(title)+'</b>'+
+        '<span>'+escHtml(String(s._unihub.control||'курсова').toLowerCase())+' · з UniHub · '+(off?'не рахується':fg==null?'оцінки ще немає':'рахується як екзамен')+'</span></div>'+
+      '<div class="rc-work-grade" style="color:'+(fg!=null&&!off?_grColor(fg,100):'var(--text2)')+';">'+(fg!=null?fg:'—')+'</div>'+
+      '<button type="button" class="btn" data-sid="'+escHtml(s.id)+'" onclick="grSetExamType(this.dataset.sid,\''+(off?'exam':'excluded')+'\')">'+(off?'Рахувати':'Не рахувати')+'</button>'+
+    '</div>';
+  }).join('');
+
+  var rows=_grVisibleSubjects().filter(function(s){return !isWork(s);}).map(function(s){
     var fg=_grComputeFinal(s);
     var type=_grExamType(s);
     var typeLabel=type==='exam'?'Екзамен':type==='zalik'?'Залік':type==='excluded'?'Не рахується':'Не обрано';
@@ -6613,7 +6627,8 @@ function renderRatingCalc(){
       '<label style="font-size:12.5px;color:var(--text2);flex:1;">Rгнд: сума балів за науку/спорт/громадську діяльність</label>'+
       '<input type="number" min="0" value="'+(_grRatingExtra||0)+'" oninput="grSetRatingExtra(this.value)" style="width:70px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:var(--bg2);color:var(--text);font-size:13px;text-align:center;">'+
     '</div>'+
-    '<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Курсові, практика тощо (вручну — не з Moodle)</div>'+
+    '<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Курсові, практика тощо</div>'+
+    works+
     (_grExtraItems.length ? _grExtraItems.map(function(it){
       return '<div style="display:flex;align-items:center;gap:8px;background:var(--bg3);border-radius:10px;padding:8px 10px;margin-bottom:6px;">'+
         '<div style="flex:1;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escHtml(it.name)+'</div>'+
@@ -6623,7 +6638,7 @@ function renderRatingCalc(){
       '</div>';
     }).join('') : '')+
     '<div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">'+
-      '<input id="gr-extra-name" placeholder="Напр. Курсовий проект" style="flex:1;min-width:140px;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:var(--bg3);color:var(--text);font-size:12.5px;">'+
+      '<input id="gr-extra-name" placeholder="'+(works?'Напр. практика':'Напр. Курсовий проект')+'" style="flex:1;min-width:140px;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:var(--bg3);color:var(--text);font-size:12.5px;">'+
       '<input id="gr-extra-grade" type="number" min="0" max="100" placeholder="Бал" style="width:64px;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:var(--bg3);color:var(--text);font-size:12.5px;">'+
       '<select id="gr-extra-type" style="padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:var(--bg3);color:var(--text);font-size:12.5px;">'+
         '<option value="exam">Екзамен</option><option value="zalik">Залік</option>'+

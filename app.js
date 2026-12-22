@@ -6166,11 +6166,14 @@ function _grKey(){ return 'sh_gr5_'+(userData.userid||'x'); }
 // ту саму таблицю без кінця).
 var _grBookAt = 0;
 var _grBookUhAt = 0;
+// Версія правил вливання. Таблицю, складену за старими правилами,
+// вливаємо з журналу наново, не чекаючи наступної синхронізації.
+var GR_MERGE_V = 2;
 
 function _grBookPayload(){
   var deletedArr={};
   Object.keys(_grDeletedIds).forEach(function(k){deletedArr[k]=[..._grDeletedIds[k]];});
-  return {subjects:_grSubjects,deletedIds:deletedArr,ratingExtra:_grRatingExtra,extraItems:_grExtraItems,updatedAt:_grBookAt,uhAt:_grBookUhAt};
+  return {subjects:_grSubjects,deletedIds:deletedArr,ratingExtra:_grRatingExtra,extraItems:_grExtraItems,updatedAt:_grBookAt,uhAt:_grBookUhAt,uhV:GR_MERGE_V};
 }
 function _grBookApply(d){
   _grSubjects=Array.isArray(d.subjects)?d.subjects:[];
@@ -6180,7 +6183,7 @@ function _grBookApply(d){
   _grRatingExtra=parseFloat(d.ratingExtra)||0;
   _grExtraItems=Array.isArray(d.extraItems)?d.extraItems:[];
   _grBookAt=+d.updatedAt||0;
-  _grBookUhAt=+d.uhAt||0;
+  _grBookUhAt=d.uhV===GR_MERGE_V?(+d.uhAt||0):0;
 }
 
 function _grLocalSave(){
@@ -6322,6 +6325,8 @@ function _grCurrentMax(subj,mod,autoValue){
 // розпочатий модуль рахується нулем. Саме тому зараз там 47, а не 94.
 function _grIsUh(subj){ return !!(subj && subj._unihub); }
 function _grUhId(name){ return 'uh_' + _zoomNorm(name).replace(/[^0-9a-zа-яіїєґ]+/g, '_').slice(0, 60); }
+// Курсова в журналі стоїть окремим рядком з тією ж назвою, що й предмет.
+function _grIsWork(control){ return /курсов/i.test(String(control || '')); }
 function _grNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? null : n; }
 
 function _grCurAuto(subj, curItems){
@@ -6334,11 +6339,22 @@ function _grCurMaxAuto(subj, curItems){
 }
 function _grFinalAuto(subj, m1Final, m2Final){
   if(_grIsUh(subj)) {
+    // Поки студент не міняв модулів сам, підсумок — той, що у відомості:
+    // там уже враховано екзамен, а в курсової модулів узагалі немає.
+    var u = subj._unihub;
+    if(u.final != null && (u.exam != null || !_grModulesTouched(subj))) return Math.round(u.final);
     if(m1Final == null && m2Final == null) return null;
     return Math.round(((m1Final || 0) + (m2Final || 0)) / 2);
   }
   var a = (m1Final != null && m2Final != null) ? (m1Final + m2Final) / 2 : (m1Final != null ? m1Final : m2Final);
   return a != null ? Math.round(a) : null;
+}
+
+function _grModulesTouched(subj){
+  return Object.keys(subj._moduleFinals || {}).length > 0 ||
+    Object.keys(subj._currentFinals || {}).length > 0 ||
+    !!(_grDeletedIds[subj.id] && _grDeletedIds[subj.id].size) ||
+    (subj.items || []).some(function(i){ return i._edited || !i._unihub; });
 }
 
 // Чи є в предметі хоч щось, що студент змінив сам: тоді офіційне число
@@ -6376,20 +6392,25 @@ function _grApplyUnihub(){
   var order = [];
   g.items.forEach(function(x){
     if(!x.subject) return;
-    var sid = _grUhId(x.subject);
+    var work = _grIsWork(x.control);
+    var base = _grUhId(x.subject) + (work ? '_kr' : ''), sid = base;
+    for(var n = 2; order.indexOf(sid) !== -1; n++) sid = base + '_' + n;
     order.push(sid);
+    var title = x.subject + (work ? ' (' + String(x.control).toLowerCase() + ')' : '');
     var subj = _grFind(sid);
-    if(!subj){ subj = { id: sid, name: x.subject, items: [] }; _grSubjects.push(subj); }
+    if(!subj){ subj = { id: sid, name: title, items: [] }; _grSubjects.push(subj); }
     var fm = String(x.final || '').match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
     subj._unihub = {
       teachers: x.teachers, control: x.control, status: x.status,
+      work: work, exam: _grNum(x.exam),
       final: fm ? _grNum(fm[1]) : null, ects: fm ? fm[2].trim() : (x.final || ''),
       at: g.at
     };
-    if(!subj._nameEdited) subj.name = x.subject;
+    if(!subj._nameEdited) subj.name = title;
     if(subj.examType == null){
       var c = _zoomNorm(x.control);
-      if(/екзамен/.test(c)) subj.examType = 'exam';
+      // Курсова за правилами рейтингу рахується разом з екзаменами.
+      if(work || /екзамен/.test(c)) subj.examType = 'exam';
       else if(/залік/.test(c)) subj.examType = 'zalik';
     }
     var deleted = _grDeletedIds[sid] || new Set();
@@ -6548,7 +6569,10 @@ function _ratingSummaryHtml(){
       statCard('Rгнд · доп. бали',r.Rgnd.toFixed(2),'макс. 9')+
     '</div>'+
     (r.eligibleForBoost ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--success);margin-bottom:10px;">✅&nbsp;<span>Прохідний рівень для <b>підвищеної стипендії</b> (≥82 без Rгнд, кожен екзамен ≥90, кожен залік ≥75)</span></div>' : '')+
-    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>');
+    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
+    // Раніше курсову доводилося вписувати вручну; тепер вона приходить сама.
+    (_grVisibleSubjects().some(function(s){return _grIsUh(s)&&s._unihub.work;}) && (_grExtraItems||[]).some(function(it){return _grIsWork(it.name);})
+      ? '<div style="background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже є в списку предметів з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
 }
 function renderRatingCalc(){
   var el=document.getElementById('rating-calc');
@@ -6740,6 +6764,10 @@ function renderGradesTable(){
     var sA=s1+s2,xA=x1+x2;
     grandS+=sA; grandX+=xA;
 
+    // Курсова: модулів немає, тож порожніх рядків про них не показуємо.
+    var noModules=_grIsUh(subj)&&subj._unihub.work&&!all.length&&!_grModulesTouched(subj);
+    if(noModules&&_grModFilter!==0) return;
+
     // Which items to show based on filter
     var showM1=(_grModFilter===0||_grModFilter===1);
     var showM2=(_grModFilter===0||_grModFilter===2);
@@ -6894,15 +6922,21 @@ function renderGradesTable(){
     // Total rows
     if(_grModFilter===0){
       // Всі: show M1 sum, M2 sum, then підсумкова = (M1 + M2) / 2
-      html+='<tr style="background:var(--bg3);border-top:1px solid var(--border);">'+
+      if(!noModules) html+='<tr style="background:var(--bg3);border-top:1px solid var(--border);">'+
         '<td class="gr-td" colspan="2" style="font-size:11px;color:var(--text2);">Σ Модуль 1</td>'+
         '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(m1Final==null?0:m1Final,m1Max)+';">'+(m1Final!=null?Math.round(m1Final):'—')+(m1Manual?' <span style="font-size:9px;color:var(--accent);">✎</span>':'')+'</td>'+
         '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(m1Max)+'</td>'+
         '<td class="gr-td"></td></tr>';
-      html+='<tr style="background:var(--bg3);">'+
+      if(!noModules) html+='<tr style="background:var(--bg3);">'+
         '<td class="gr-td" colspan="2" style="font-size:11px;color:var(--text2);">Σ Модуль 2</td>'+
         '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(m2Final==null?0:m2Final,m2Max)+';">'+(m2Final!=null?Math.round(m2Final):'—')+(m2Manual?' <span style="font-size:9px;color:var(--accent);">✎</span>':'')+'</td>'+
         '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(m2Max)+'</td>'+
+        '<td class="gr-td"></td></tr>';
+      var exam=_grIsUh(subj)&&!subj._unihub.work?subj._unihub.exam:null;
+      if(exam!=null) html+='<tr style="background:var(--bg3);">'+
+        '<td class="gr-td" colspan="2" style="font-size:11px;color:var(--text2);">Екзамен / залік</td>'+
+        '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(exam,100)+';">'+Math.round(exam)+'</td>'+
+        '<td class="gr-td" style="text-align:center;color:var(--text2);">100</td>'+
         '<td class="gr-td"></td></tr>';
       html+='<tr style="background:var(--bg3);border-top:2px solid var(--border);">'+
         '<td class="gr-td" colspan="2" style="font-size:12px;font-weight:800;color:var(--text);">'+

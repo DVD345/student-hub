@@ -6569,10 +6569,10 @@ function _ratingSummaryHtml(){
       statCard('Rгнд · доп. бали',r.Rgnd.toFixed(2),'макс. 9')+
     '</div>'+
     (r.eligibleForBoost ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--success);margin-bottom:10px;">✅&nbsp;<span>Прохідний рівень для <b>підвищеної стипендії</b> (≥82 без Rгнд, кожен екзамен ≥90, кожен залік ≥75)</span></div>' : '')+
-    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
+    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
     // Раніше курсову доводилося вписувати вручну; тепер вона приходить сама.
     (_grVisibleSubjects().some(function(s){return _grIsUh(s)&&s._unihub.work;}) && (_grExtraItems||[]).some(function(it){return _grIsWork(it.name);})
-      ? '<div style="background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже прийшла з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
+      ? '<div style="background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже прийшла з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
 }
 function renderRatingCalc(){
   var el=document.getElementById('rating-calc');
@@ -6609,7 +6609,7 @@ function renderRatingCalc(){
     var fg=_grComputeFinal(s);
     var type=_grExamType(s);
     var typeLabel=type==='exam'?'Екзамен':type==='zalik'?'Залік':type==='excluded'?'Не рахується':'Не обрано';
-    return '<div style="background:var(--bg3);border-radius:12px;overflow:hidden;margin-bottom:8px;'+(!type?'box-shadow:inset 0 0 0 1px rgba(240,192,64,.35);':'')+'">'+
+    return '<div style="background:var(--bg3);border-radius:12px;overflow:hidden;margin-bottom:8px;'+(!type?'box-shadow:inset 0 0 0 1px rgba(var(--ac-rgb),.35);':'')+'">'+
       '<div style="display:flex;align-items:center;gap:8px;padding:9px 12px 6px;">'+
         '<div style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escHtml(s.name)+'">'+escHtml(s.name)+'</div>'+
         '<div style="font-size:15px;font-weight:800;color:'+(fg!=null?_grColor(fg,100):'var(--text2)')+';flex-shrink:0;">'+(fg!=null?fg:'—')+'</div>'+
@@ -6888,7 +6888,7 @@ function renderGradesTable(){
       });
       if(cur.length){
         html+='<tr style="background:var(--bg3);">'+
-          '<td class="gr-td" colspan="2" style="font-size:11px;font-weight:700;color:var(--text2);">Сума поточна '+(curManual?'<span style="font-size:9px;background:rgba(240,192,64,.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:9px;color:var(--text2);">авто</span>')+'</td>'+
+          '<td class="gr-td" colspan="2" style="font-size:11px;font-weight:700;color:var(--text2);">Сума поточна '+(curManual?'<span style="font-size:9px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:9px;color:var(--text2);">авто</span>')+'</td>'+
           '<td class="gr-td" style="text-align:center;font-weight:800;color:'+_grColor(curFinal||0,curMax)+';">'+(curFinal!=null?Math.round(curFinal):'—')+'</td>'+
           '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(curMax)+'</td>'+
           '<td class="gr-td">'+
@@ -6910,7 +6910,7 @@ function renderGradesTable(){
       mods.forEach(function(item,idx){
         var ri=all.indexOf(item);
         var isFirst=(ri===0), isLast=(ri===all.length-1);
-        html+='<tr class="gr-tr" data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" style="background:rgba(240,192,64,.04);">'+
+        html+='<tr class="gr-tr" data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" style="background:rgba(var(--ac-rgb),.04);">'+
           '<td class="gr-td gr-drag-handle" style="color:var(--accent);font-size:11px;font-weight:600;cursor:ns-resize;touch-action:none;" onmousedown="_grPointerStart(event,\''+escHtml(subj.id)+'\','+ri+')" ontouchstart="_grPointerStart(event,\''+escHtml(subj.id)+'\','+ri+')">'+
           '<span style="opacity:.3;font-size:10px;margin-right:3px;">⠿</span>'+(idx===0?'📝 Модульний':'')+'</td>'+
           '<td class="gr-td" style="color:var(--text);" title="'+escHtml(item.name)+'">'+
@@ -6928,7 +6928,7 @@ function renderGradesTable(){
         '</tr>';
       });
       if(!mods.length){
-        html+='<tr style="background:rgba(240,192,64,.04);"><td class="gr-td" colspan="4" style="color:var(--text2);font-size:11px;font-style:italic;">📝 Модульний тест — немає</td>'+
+        html+='<tr style="background:rgba(var(--ac-rgb),.04);"><td class="gr-td" colspan="4" style="color:var(--text2);font-size:11px;font-style:italic;">📝 Модульний тест — немає</td>'+
           '<td class="gr-td"><button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grAddGradeMod(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;min-height:26px;padding:0 4px;">＋</button></td>'+
         '</tr>';
       }
@@ -6957,7 +6957,7 @@ function renderGradesTable(){
         '<td class="gr-td" colspan="2" style="font-size:12px;font-weight:800;color:var(--text);">'+
           '🏆 Підсумкова '+
           (isManual
-            ? '<span style="font-size:9px;background:rgba(240,192,64,.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>'
+            ? '<span style="font-size:9px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>'
             : '<span style="font-size:9px;color:var(--text2);">авто</span>')+
         '</td>'+
         '<td class="gr-td" colspan="2" style="text-align:center;font-size:16px;font-weight:800;color:'+(finalGrade!=null&&finalMax?_grColor(finalGrade,finalMax):(finalGrade!=null?'var(--text)':'var(--text2)'))+';">'+
@@ -6973,7 +6973,7 @@ function renderGradesTable(){
       var ms=_grModFilter===1?m1Final:m2Final, mx=_grModFilter===1?m1Max:m2Max;
       var isModManual=_grModFilter===1?m1Manual:m2Manual;
       html+='<tr style="background:var(--bg3);border-top:2px solid var(--border);">'+
-        '<td class="gr-td" colspan="2" style="font-size:12px;font-weight:800;color:var(--text);">Σ Модуль '+_grModFilter+' '+(isModManual?'<span style="font-size:9px;background:rgba(240,192,64,.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:9px;color:var(--text2);">авто</span>')+'</td>'+
+        '<td class="gr-td" colspan="2" style="font-size:12px;font-weight:800;color:var(--text);">Σ Модуль '+_grModFilter+' '+(isModManual?'<span style="font-size:9px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:9px;color:var(--text2);">авто</span>')+'</td>'+
         '<td class="gr-td" style="text-align:center;font-size:15px;font-weight:800;color:'+_grColor(ms||0,mx)+';">'+(ms!=null?Math.round(ms):'—')+'</td>'+
         '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(mx)+'</td>'+
         '<td class="gr-td">'+
@@ -8022,7 +8022,7 @@ function renderMessages(msgs) {
     const msgText = m.text ? _highlightMentions(escHtml(m.text), userData.fullname, userData.nickname) : '';
     const replyHtml = m.replyTo ? '<div class="msg-reply" onclick="event.stopPropagation();_scrollToMsg(\''+escHtml(m.replyTo.id||'')+'\')"><b>'+escHtml(m.replyTo.author||'')+'</b> '+escHtml((m.replyTo.text||'').slice(0,60))+'</div>' : '';
     const editedMark = m.edited ? ' <span class="msg-edited-mark" style="font-size:9px;opacity:.5;font-style:italic">(ред.)</span>' : '';
-    const pinBtn = (canMod()&&m.id) ? '<button class="msg-del" onclick="pinMessage(\''+escHtml(m.id)+'\',\''+escHtml((m.text||'').slice(0,80)).replace(/'/g,'')+'\'  ,\''+escHtml(m.author||'')+'\');" style="background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.25);color:var(--accent);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0" title="Закріпити">📌</button>' : '';
+    const pinBtn = (canMod()&&m.id) ? '<button class="msg-del" onclick="pinMessage(\''+escHtml(m.id)+'\',\''+escHtml((m.text||'').slice(0,80)).replace(/'/g,'')+'\'  ,\''+escHtml(m.author||'')+'\');" style="background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.25);color:var(--accent);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0" title="Закріпити">📌</button>' : '';
     const delBtn = (canDel&&m.id) ? '<button class="msg-del" data-id="'+escHtml(m.id)+'" onclick="delMsg(this.dataset.id)" style="background:rgba(224,80,80,.15);border:1px solid rgba(224,80,80,.3);color:var(--accent2);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0">🗑</button>' : '';
     var _mid=escHtml(m.id||'');
     var _lpA=_mid?' data-lp="'+_mid+'"':'';
@@ -8463,7 +8463,7 @@ function _scrollToMsg(msgId) {
   if(!el) return;
   el.scrollIntoView({behavior:'smooth', block:'center'});
   el.style.transition = 'background .3s';
-  el.style.background = 'rgba(240,192,64,.15)';
+  el.style.background = 'rgba(var(--ac-rgb),.15)';
   setTimeout(function(){ el.style.background = ''; }, 1500);
 }
 
@@ -9058,7 +9058,7 @@ const THEMES = {
   dark:      { icon:'🌙', label:'Dark' },
   light:     { icon:'☀️', label:'Light' },
   midnight:  { icon:'🔮', label:'Midnight' },
-  solarized: { icon:'🌅', label:'Solarized' },
+  violet:    { icon:'💜', label:'Violet' },
   forest:    { icon:'🌿', label:'Forest' },
   custom:    { icon:'🎨', label:'Своя' },
 };
@@ -9073,6 +9073,14 @@ function setTheme(t) {
     el.classList.toggle('active', el.dataset.theme === t);
   });
   updateThemeSlider();
+}
+
+// «Неон» — не окрема тема, а світіння поверх будь-якої, у її ж кольорі.
+function setNeon(on) {
+  document.documentElement.toggleAttribute('data-neon', !!on);
+  localStorage.setItem('sh_neon', on ? '1' : '0');
+  const box = document.getElementById('neon-toggle');
+  if(box) box.checked = !!on;
 }
 
 function toggleTheme() {
@@ -9185,6 +9193,8 @@ function _applyCustomThemeVars(bg,ac) {
   root.style.setProperty('--ct-text',dark?'#eeeef5':'#14142a');
   root.style.setProperty('--ct-text2',dark?'#6666a0':'#5858a0');
   root.style.setProperty('--ct-ac',ac);
+  var acRgb=_hexToRgbCt(ac);
+  root.style.setProperty('--ct-ac-rgb',acRgb.r+','+acRgb.g+','+acRgb.b);
   root.style.setProperty('--ct-ac2',_mixHex(ac,'#000000',.2));
 }
 (function(){
@@ -9198,6 +9208,9 @@ function _applyCustomThemeVars(bg,ac) {
   }
 })();
 
+// Тему Solarized прибрано: хто нею користувався, отримує світлу.
+if(localStorage.getItem('sh_theme') === 'solarized') localStorage.setItem('sh_theme', 'light');
+if(localStorage.getItem('sh_neon') === '1') setNeon(true);
 const st = localStorage.getItem('sh_theme');
 if(st) { document.documentElement.setAttribute('data-theme', st); updateThemeIcon(st); }
 _applyUiFontScale();
@@ -10112,7 +10125,7 @@ function addNotif(type,title,body){
   _saveNotificationsLocal();
   _saveNotificationsCloud();
   updateBellCount(); renderNotifs();
-  _notify('Student Hub — '+title,{body,icon:'🎓'});
+  _notify('Student Hub — '+title,{body,icon:'icons/favicon-192.png'});
 }
 function updateBellCount(){
   const unread=notifList.filter(n=>!n.read).length;
@@ -10518,7 +10531,7 @@ async function _offlineLogin(sgid, reason){
 function scrollToPinned() {
   if(!_currentPinnedMsg||!_currentPinnedMsg.msgId) return;
   const el = document.querySelector('[data-lp="'+_currentPinnedMsg.msgId+'"]');
-  if(el) { el.scrollIntoView({behavior:'smooth',block:'center'}); el.style.background='rgba(240,192,64,.18)'; setTimeout(()=>el.style.background='',1200); }
+  if(el) { el.scrollIntoView({behavior:'smooth',block:'center'}); el.style.background='rgba(var(--ac-rgb),.18)'; setTimeout(()=>el.style.background='',1200); }
 }
 
 // ═══ DASHBOARD WIDGETS ═══
@@ -10892,7 +10905,7 @@ renderDl = function(list, el) {
 
     // Override-badge
     const ovBadge = ov && ov.due
-      ? '<span title="Дедлайн встановлено вручну" style="font-size:9px;background:rgba(240,192,64,.18);color:var(--accent);border:1px solid rgba(240,192,64,.35);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;">✏️ свій</span>'
+      ? '<span title="Дедлайн встановлено вручну" style="font-size:9px;background:rgba(var(--ac-rgb),.18);color:var(--accent);border:1px solid rgba(var(--ac-rgb),.35);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;">✏️ свій</span>'
       : '';
 
     const dateDisplay = ov && ov.due

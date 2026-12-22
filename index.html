@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="StudentHub">
 <link rel="manifest" id="pwa-manifest">
-<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/favicon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
 <!-- ✅ IMPROVEMENT 6: preconnect to font origins to eliminate render-blocking -->
@@ -19,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 <script>
-const APP_BUILD = '252';
+const APP_BUILD = '253';
 // Раніше тут при кожній новій збірці (і при найпершому візиті) сторінка
 // після завантаження перезавантажувала себе ще раз — щоб обійти старий
 // кеш. Але свіжий index.html на той момент уже завантажений, а app.js і
@@ -35,7 +36,7 @@ try {
 const _manifest = {
   name: "StudentHub",
   short_name: "StudentHub",
-  description: "Портал студентів УкрДУЗТ",
+  description: "Портал для студентів УкрДУЗТ: розклад груп, дедлайни й тести з Moodle, оцінки з UniHub, калькулятор рейтингу та чат групи.",
   start_url: "./",
   display: "standalone",
   background_color: "#08080f",
@@ -58,14 +59,29 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>StudentHub</title>
+<title>StudentHub — розклад, дедлайни й оцінки УкрДУЗТ</title>
+<!-- Для пошуку Google і карток посилань у Telegram, Viber, Instagram.
+     Адреси тут мають бути повні: ці сервіси відносних не розуміють. -->
+<meta name="description" content="Портал для студентів УкрДУЗТ: розклад груп, дедлайни й тести з Moodle, оцінки з UniHub, калькулятор рейтингу та чат групи — в одному місці.">
+<link rel="canonical" href="https://dvd345.github.io/student-hub/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="StudentHub">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:url" content="https://dvd345.github.io/student-hub/">
+<meta property="og:title" content="StudentHub — розклад, дедлайни й оцінки УкрДУЗТ">
+<meta property="og:description" content="Розклад груп, дедлайни з Moodle, оцінки з UniHub, рейтинг і чат групи — в одному місці.">
+<meta property="og:image" content="https://dvd345.github.io/student-hub/icons/share-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="StudentHub — портал для студентів УкрДУЗТ">
+<meta name="twitter:card" content="summary_large_image">
 
 <!-- Fonts loaded non-blocking: renders immediately with fallback font, swaps in once ready.
      Syne is trimmed to weight 800 only — the sole weight actually used (login screen title). -->
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="style.css?v=252">
+<link rel="stylesheet" href="style.css?v=253">
 <style>
 /* Prevent text selection during long-press on messages */
 .msg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -134,7 +150,7 @@ function _loadKaTeX() {
     </div>
 
     <div class="login-brand">
-      <div class="login-brand-logo">🎓</div>
+      <img class="login-brand-logo" src="icons/favicon-192.png" width="72" height="72" alt="">
       <h1>Student<span>Hub</span></h1>
     </div>
 
@@ -168,7 +184,7 @@ function _loadKaTeX() {
 
   <nav class="sidebar" id="sidebar">
     <div class="sidebar-header">
-      <div class="ico">🎓</div>
+      <img class="ico" src="icons/favicon-192.png" width="34" height="34" alt="">
       <h1>Student<span>Hub</span></h1>
       <button class="close-sidebar" onclick="closeSidebar()">✕</button>
     </div>
@@ -191,13 +207,16 @@ function _loadKaTeX() {
     </div>
     <div class="sidebar-bottom">
       <div class="theme-picker">
-        <div class="theme-picker-label">🎨 Тема</div>
+        <div class="theme-picker-head">
+          <div class="theme-picker-label">🎨 Тема</div>
+          <label class="neon-toggle" title="Світіння в кольорі теми"><input type="checkbox" id="neon-toggle" onchange="setNeon(this.checked)">Неон</label>
+        </div>
         <div class="theme-swatches" id="theme-swatches">
           <span class="floating-slider theme-slider" id="theme-slider"></span>
           <button class="theme-swatch active" data-theme="dark"    style="background:linear-gradient(135deg,#0d0d1a,#141420)" title="Dark"      onclick="setTheme('dark')"     ><span class="sw-label">Dark</span></button>
           <button class="theme-swatch"        data-theme="light"   style="background:linear-gradient(135deg,#f0f1f8,#e4e5f0)" title="Light"     onclick="setTheme('light')"    ><span class="sw-label">Light</span></button>
           <button class="theme-swatch"        data-theme="midnight"style="background:linear-gradient(135deg,#080820,#a57fff44)" title="Midnight" onclick="setTheme('midnight')" ><span class="sw-label">Midnight</span></button>
-          <button class="theme-swatch"        data-theme="solarized"style="background:linear-gradient(135deg,#fdf6e3,#eee8d5)" title="Solarized" onclick="setTheme('solarized')"><span class="sw-label">Solarized</span></button>
+          <button class="theme-swatch"        data-theme="violet"  style="background:linear-gradient(135deg,#1a0b33,#b66bff 60%,#4d7dff)" title="Violet"   onclick="setTheme('violet')"  ><span class="sw-label">Violet</span></button>
           <button class="theme-swatch"        data-theme="forest"  style="background:linear-gradient(135deg,#0a1a0d,#4ade8044)" title="Forest"   onclick="setTheme('forest')"  ><span class="sw-label">Forest</span></button>
           <button class="theme-swatch" id="custom-swatch" data-theme="custom" title="Своя тема" onclick="openCustomTheme()"><span style="font-size:16px;">🎨</span><span class="sw-label">Своя</span></button>
         </div>
@@ -858,7 +877,7 @@ window._authInfo = function() {
 };
 </script>
 
-<script src="app.js?v=252"></script>
+<script src="app.js?v=253"></script>
 
 <div id="course-contents-modal" class="sheet-ov" style="display:none" onclick="if(event.target===this)closeCourseContents()">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cc-title">

@@ -3223,275 +3223,28 @@ var _unihubLocalOwner = '';
 // порівнює й підказує оновити закладку, якщо вона застаріла.
 var UNIHUB_BRIDGE_VERSION = 2;
 
-// Код закладки. Самодостатній: виконується на сторінці UniHub, тож не
-// може спиратися ні на що з цього файлу. Без коментарів усередині — його
-// текст стає адресою закладки.
-//
-// Одне натискання на будь-якій сторінці UniHub збирає все: журнал оцінок,
-// тиждень із посиланнями й розклад сесії. Потрібні сторінки відкриваються
-// в прихованих вкладених вікнах того ж сайту — це той самий UniHub і та
-// сама сесія, тож вони читаються так само, як відкрита сторінка. Групу
-// для розкладу сесії закладка обирає сама: назву бере з журналу, а її
-// програму й курс — із відкритого списку груп UniHub.
-function _unihubBridge(TARGET, TARGET_URL, VER) {
-  if (location.hostname !== 'unihub.kart.edu.ua') {
-    alert('Ця закладка працює на сайті UniHub. Відкрий unihub.kart.edu.ua і натисни її там.');
-    return;
-  }
-  if (window.__shBridgeBusy) return;
-  window.__shBridgeBusy = true;
-
-  var txt = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
-  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  var selTxt = function (s) { return s && s.options[s.selectedIndex] ? s.options[s.selectedIndex].text.trim() : ''; };
-  var waitFor = async function (fn, ms) {
-    var t0 = Date.now();
-    while (Date.now() - t0 < ms) { var v = fn(); if (v) return v; await sleep(250); }
-    return null;
-  };
-
-  var box = document.createElement('div');
-  box.style.cssText = 'position:fixed;top:14px;right:14px;z-index:2147483647;width:290px;padding:14px 16px;border-radius:14px;background:#0f0f1e;color:#eeeef5;font:13px/1.55 system-ui,-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.55);border:1px solid #2a2a44;';
-  document.body.appendChild(box);
-  var labels = { grades: 'Оцінки', week: 'Розклад тижня', exams: 'Сесія' };
-  var state = { grades: '…', week: '…', exams: '…' };
-  var foot = 'Збираю дані з UniHub…';
-  var draw = function () {
-    box.textContent = '';
-    var h = document.createElement('div');
-    h.style.cssText = 'font-weight:700;color:#f0c040;margin-bottom:6px;';
-    h.textContent = 'StudentHub · синхронізація';
-    box.appendChild(h);
-    Object.keys(labels).forEach(function (k) {
-      var r = document.createElement('div');
-      r.textContent = state[k] + '  ' + labels[k];
-      box.appendChild(r);
-    });
-    var f = document.createElement('div');
-    f.style.cssText = 'margin-top:8px;font-size:12px;color:#a0a0c8;';
-    f.textContent = foot;
-    box.appendChild(f);
-  };
-  var finish = function (msg) {
-    foot = msg; draw();
-    window.__shBridgeBusy = false;
-    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 9000);
-  };
-  draw();
-
-  var target = null, pending = null;
-  var post = function () {
-    if (target && pending) { target.postMessage(pending, TARGET); pending = null; }
-  };
-  window.addEventListener('message', function onMsg(e) {
-    if (e.origin !== TARGET || !e.data) return;
-    if (e.data.type === 'unihub-ready' && !target) {
-      target = e.source;
-      target.postMessage({ type: 'unihub-start', v: VER }, TARGET);
-      post();
-    } else if (e.data.type === 'unihub-ok') {
-      window.removeEventListener('message', onMsg);
-      finish('Готово — дані вже в StudentHub. Це повідомлення зникне саме.');
-    }
+// Код закладки й сам збирач — в окремому файлі unihub-bridge.js: він
+// потрібен лише у вікні синхронізації, а ще його бере скрипт
+// автосинхронізації.
+var _unihubBridgeLoading = null;
+function _unihubLoadBridge() {
+  if(typeof _unihubBridge === 'function') return Promise.resolve();
+  if(_unihubBridgeLoading) return _unihubBridgeLoading;
+  _unihubBridgeLoading = new Promise(function(res, rej){
+    var s = document.createElement('script');
+    s.src = 'unihub-bridge.js?v=' + (typeof APP_BUILD !== 'undefined' ? APP_BUILD : '1');
+    s.onload = res;
+    s.onerror = function(){ _unihubBridgeLoading = null; s.remove(); rej(new Error('bridge')); };
+    document.head.appendChild(s);
   });
-  if (window.opener && !window.opener.closed) {
-    try { window.opener.postMessage({ type: 'unihub-ping' }, TARGET); } catch (e) {}
-  } else {
-    var w = window.open(TARGET_URL + '#unihub-sync', 'studenthub');
-    if (!w) {
-      finish('Браузер не дав відкрити StudentHub. Дозволь спливаючі вікна для unihub.kart.edu.ua і натисни закладку ще раз.');
-      return;
-    }
-  }
-
-  var isLogin = function (d) { return /Вхід у систему/.test(txt(d.querySelector('main') || d.body)); };
-
-  var parseGrades = function (d) {
-    var main = d.querySelector('main') || d.body;
-    var all = txt(main);
-    var nums = function (td) {
-      return [].map.call(td ? td.querySelectorAll('.badge') : [], txt)
-        .filter(function (s) { return /^\d+([.,]\d+)?$/.test(s); });
-    };
-    var capped = function (td) {
-      var els = td ? td.querySelectorAll('*') : [];
-      for (var i = 0; i < els.length; i++) {
-        if (els[i].children.length) continue;
-        var m = txt(els[i]).match(/^(\d+(?:[.,]\d+)?)\s*\/\s*60$/);
-        if (m) return m[1];
-      }
-      return '';
-    };
-    var sels = main.querySelectorAll('select');
-    var gm = all.match(/Група\s*(\d{3}-[А-ЯІЇЄҐA-Z]+-[А-ЯІЇЄҐA-Z]+\d{2})/);
-    var am = all.match(/Середній підсумковий бал:\s*([\d.,]+)/);
-    var out = { v: VER, at: Date.now(), kind: 'grades', items: [],
-      meta: { group: gm ? gm[1] : '', year: selTxt(sels[0]), semester: selTxt(sels[1]), module: selTxt(sels[2]), average: am ? am[1] : '' } };
-    [].forEach.call(main.querySelectorAll('table tbody tr'), function (tr) {
-      var c = tr.children;
-      if (c.length < 16) return;
-      out.items.push({
-        subject: txt(c[1]), teachers: txt(c[2]), control: txt(c[3]),
-        m1: { marks: nums(c[4]), current: capped(c[4]), mk: txt(c[5]), total: txt(c[6]), ects: txt(c[7]) },
-        m2: { marks: nums(c[8]), current: capped(c[8]), mk: txt(c[9]), total: txt(c[10]), ects: txt(c[11]) },
-        avg: txt(c[12]), exam: txt(c[13]), final: txt(c[14]), status: txt(c[15])
-      });
-    });
-    return out;
-  };
-
-  var parseWeek = function (d) {
-    var main = d.querySelector('main') || d.body;
-    var out = { v: VER, at: Date.now(), kind: 'week', items: [], meta: { header: txt(main.querySelector('.sw-header')) } };
-    [].forEach.call(main.querySelectorAll('.sw-day-column'), function (day) {
-      var head = txt(day.querySelector('.sw-day-header'));
-      [].forEach.call(day.querySelectorAll('.sw-card-body'), function (card) {
-        var t = txt(card.querySelector('.sw-time')).match(/^(\d+)\.?\s*(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/);
-        var who = card.querySelector('.sw-meta-person');
-        var join = card.querySelector('a.sw-join, a[href*="zoom.us"], a[href*="meet.google"], a[href*="teams.microsoft"]');
-        out.items.push({
-          day: head, num: t ? t[1] : '', start: t ? t[2] : '', end: t ? t[3] : '',
-          kind: txt(card.querySelector('.sw-type')), subject: txt(card.querySelector('.sw-subject')),
-          teacher: who ? (who.getAttribute('title') || txt(who)) : '',
-          place: txt(card.querySelector('.sw-meta-loc')),
-          url: join ? String(join.getAttribute('href') || '').trim() : ''
-        });
-      });
-    });
-    return out;
-  };
-
-  var parseExams = function (d, group, semester) {
-    var main = d.querySelector('main') || d.body;
-    var out = { v: VER, at: Date.now(), kind: 'exams', items: [], meta: { group: group, semester: semester } };
-    [].forEach.call(main.querySelectorAll('h3'), function (h) {
-      var card = h.parentElement && h.parentElement.parentElement;
-      if (!card) return;
-      var when = txt(card.querySelector('[title="Дата проведення"]'));
-      if (!when) return;
-      out.items.push({
-        type: txt(card.querySelector('.badge')), subject: txt(h), when: when,
-        teacher: txt(card.querySelector('[title="Викладач"]')),
-        room: txt(card.querySelector('[title="Аудиторія"]')),
-        max: (txt(card.querySelector('[title="Максимальний бал"]')).match(/\d+/) || [''])[0]
-      });
-    });
-    return out;
-  };
-
-  var frames = [];
-  var openFrame = function (path, ready, ms) {
-    return new Promise(function (res) {
-      var f = document.createElement('iframe');
-      f.setAttribute('aria-hidden', 'true');
-      f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;border:0;opacity:0;pointer-events:none;';
-      f.src = path;
-      document.body.appendChild(f);
-      frames.push(f);
-      var t0 = Date.now();
-      (function tick() {
-        var d = null;
-        try { d = f.contentDocument; } catch (e) {}
-        if (d && d.body && (isLogin(d) || ready(d))) return res(d);
-        if (Date.now() - t0 > ms) return res(null);
-        setTimeout(tick, 350);
-      })();
-    });
-  };
-  var here = function (p) { return location.pathname.indexOf(p) === 0; };
-  var page = async function (p, ready, ms) {
-    if (here(p) && ready(document)) return document;
-    var d = await openFrame(p, ready, ms);
-    if (!d) throw new Error('timeout');
-    if (isLogin(d)) throw new Error('login');
-    return d;
-  };
-
-  var getExams = async function (groupName) {
-    var groups = await (await fetch('/api/groups', { credentials: 'include' })).json();
-    var g = groups.filter(function (x) { return x.name === groupName; })[0];
-    if (!g) throw new Error('group');
-    var d = await page('/schedules/exam-schedule-group-view', function (dd) { return dd.querySelectorAll('main select').length >= 4; }, 30000);
-    var Ev = (d.defaultView || window).Event;
-    var sel = function (i) { return d.querySelectorAll('main select')[i]; };
-    var setv = function (s, v) { s.value = String(v); s.dispatchEvent(new Ev('change', { bubbles: true })); };
-    var sig = function (s) { return s ? [].map.call(s.options, function (o) { return o.value; }).join(',') : ''; };
-    var has = function (s, v) { return s && [].some.call(s.options, function (o) { return o.value === String(v); }); };
-    var facs = [].map.call(sel(0).options, function (o) { return o.value; }).filter(function (v) { return v && v !== '0'; });
-    var ok = false;
-    for (var i = 0; i < facs.length && !ok; i++) {
-      var before = sig(sel(1));
-      setv(sel(0), facs[i]);
-      await waitFor(function () { return sig(sel(1)) !== before; }, 4000);
-      ok = has(sel(1), g.educationProgramId);
-    }
-    if (!ok) throw new Error('faculty');
-    setv(sel(1), g.educationProgramId);
-    if (!await waitFor(function () { return has(sel(2), g.course); }, 5000)) throw new Error('course');
-    setv(sel(2), g.course);
-    if (!await waitFor(function () { return has(sel(3), g.id); }, 6000)) throw new Error('group-select');
-    var month = new Date().getMonth() + 1;
-    var semester = (month >= 2 && month <= 7) ? '2' : '1';
-    if (has(sel(4), semester)) setv(sel(4), semester);
-    setv(sel(3), g.id);
-    await waitFor(function () { return d.querySelector('main [title="Дата проведення"]'); }, 7000);
-    await sleep(600);
-    return parseExams(d, g.name, selTxt(sel(4)));
-  };
-
-  var why = function (e) {
-    var m = String(e && e.message || e);
-    return m === 'login' ? 'потрібен вхід' : m === 'group' ? 'групу не знайдено' : 'не вдалося';
-  };
-
-  (async function () {
-    var results = [], loginNeeded = false, group = '';
-    try {
-      var gd = await page('/student/grades', function (d) {
-        return d.querySelector('main table tbody tr') || /немає|не знайдено/i.test(txt(d.querySelector('main')));
-      }, 35000);
-      var gr = parseGrades(gd);
-      group = gr.meta.group;
-      if (gr.items.length) { results.push(gr); state.grades = '✓ ' + gr.items.length; }
-      else state.grades = '— порожньо';
-    } catch (e) { state.grades = '✕ ' + why(e); if (String(e.message) === 'login') loginNeeded = true; }
-    draw();
-
-    try {
-      var wd = await page('/dashboard', function (d) { return d.querySelector('.sw-day-column') || d.querySelector('.sw-root'); }, 35000);
-      await sleep(800);
-      var wk = parseWeek(wd);
-      results.push(wk); state.week = '✓ ' + wk.items.length;
-    } catch (e) { state.week = '✕ ' + why(e); if (String(e.message) === 'login') loginNeeded = true; }
-    draw();
-
-    if (group) {
-      try {
-        var ex = await getExams(group);
-        results.push(ex); state.exams = ex.items.length ? '✓ ' + ex.items.length : '— ще не розклали';
-      } catch (e) { state.exams = '✕ ' + why(e); if (String(e.message) === 'login') loginNeeded = true; }
-    } else state.exams = '✕ групу не визначено';
-    draw();
-
-    frames.forEach(function (f) { if (f.parentNode) f.parentNode.removeChild(f); });
-
-    if (loginNeeded && !results.length) { finish('Спершу увійди в UniHub, потім натисни закладку ще раз.'); return; }
-    if (!results.length) { finish('Нічого не вдалося зібрати. Онови сторінку UniHub і спробуй ще раз.'); return; }
-
-    pending = { source: 'unihub-bridge', v: VER, payloads: results };
-    foot = 'Передаю в StudentHub…'; draw();
-    post();
-    setTimeout(function () {
-      if (pending) finish('StudentHub не відповідає. Відкрий StudentHub, натисни там «Синхронізувати з UniHub» і потім знову закладку.');
-    }, 8000);
-  })();
+  return _unihubBridgeLoading;
 }
 
 // Текст закладки. Адресу сайту підставляємо з поточної сторінки: на
 // живому сайті закладка шле дані на github.io, у локальній перевірці —
 // на localhost, і ніколи нікуди більше.
 function _unihubBookmarkletHref() {
-  var src = '(' + _unihubBridge.toString() + ')(' +
+  var src = '(' + _unihubBridge.toString() + ')(' + _unihubCollect.toString() + ',' +
     JSON.stringify(location.origin) + ',' +
     JSON.stringify(location.origin + location.pathname) + ',' +
     UNIHUB_BRIDGE_VERSION + ');';
@@ -3581,6 +3334,7 @@ function _unihubCheckOwner() {
 function _unihubClearLocal() {
   _unihubData = { grades: null, week: null, exams: null };
   _unihubLocalOwner = '';
+  _unihubHeld = null;
   try { localStorage.removeItem(UNIHUB_STORE_KEY); } catch(e) {}
   _unihubRenderAll();
 }
@@ -3716,6 +3470,143 @@ function _unihubToast(text, ms) {
   setTimeout(function(){ t.remove(); }, (ms || 3600) + 600);
 }
 
+function _unihubApply(list) {
+  var done = list.map(_unihubAccept).filter(Boolean);
+  if(!done.length) return done;
+  _unihubRenderAll();
+  var names = { grades: 'оцінки', week: 'тиждень', exams: 'сесія' };
+  var summary = done.map(function(d){ return names[d.kind] + ' (' + d.items.length + ')'; }).join(', ');
+  _unihubToast('UniHub: оновлено — ' + summary);
+  _unihubRenderSyncStatus('Готово: ' + summary + '.');
+  return done;
+}
+
+// ===== Автосинхронізація =====
+// Закладку треба натискати щоразу, а збирати дані без участі студента
+// сайт не може: UniHub не віддає їх чужим сторінкам, і пароль від нього
+// ми не просимо. Тому є невеликий скрипт для браузера
+// (unihub-sync.user.js): він сам відкриває UniHub у фоновій вкладці,
+// збирає те саме, що й закладка, і передає сюди. Розмовляє зі сторінкою
+// через postMessage у межах цієї ж вкладки.
+var UNIHUB_AUTO_KEY = 'sh_unihub_auto';
+var UNIHUB_AUTO_TRY_KEY = 'sh_unihub_auto_try';
+var UNIHUB_AUTO_AGE = 6 * 3600000;    // старіші дані оновлюємо самі
+var UNIHUB_AUTO_RETRY = 3600000;      // але не частіше, ніж раз на годину
+var _unihubHelper = '';               // версія скрипта, якщо він є
+var _unihubHelperState = '';          // '', 'working', 'login', 'error'
+var _unihubHeld = null;               // дані іншої групи, чекають на згоду
+
+function _unihubAutoOn() {
+  try { return localStorage.getItem(UNIHUB_AUTO_KEY) !== '0'; } catch(e) { return true; }
+}
+function setUnihubAuto(on) {
+  try { localStorage.setItem(UNIHUB_AUTO_KEY, on ? '1' : '0'); } catch(e) {}
+  if(on) _unihubMaybeAuto();
+}
+function _unihubTellHelper(msg) {
+  msg.source = 'studenthub';
+  window.postMessage(msg, location.origin);
+}
+function _unihubSignedIn() {
+  return !_guestMode && !!(userData && userData.userid);
+}
+
+// Наступна спроба не раніше, ніж за добу: коли UniHub просить увійти або
+// там чужий акаунт, щогодини відкривати його у фоні немає сенсу. Щойно
+// людина зайде в UniHub сама, скрипт забере дані й без цього.
+function _unihubAutoPause() {
+  try { localStorage.setItem(UNIHUB_AUTO_TRY_KEY, String(Date.now() + 24 * 3600000 - UNIHUB_AUTO_RETRY)); } catch(e) {}
+}
+
+function _unihubMaybeAuto() {
+  if(!_unihubHelper || !_unihubAutoOn() || !_unihubSignedIn() || document.hidden) return;
+  if(_unihubHelperState === 'working' || _unihubHeld) return;
+  var now = Date.now(), last = 0;
+  var fresh = ['grades','week','exams'].some(function(k){
+    return _unihubData[k] && now - (_unihubData[k].at || 0) < UNIHUB_AUTO_AGE;
+  });
+  if(fresh) return;
+  try { last = +localStorage.getItem(UNIHUB_AUTO_TRY_KEY) || 0; } catch(e) {}
+  if(now - last < UNIHUB_AUTO_RETRY) return;
+  try { localStorage.setItem(UNIHUB_AUTO_TRY_KEY, String(now)); } catch(e) {}
+  _unihubTellHelper({ type: 'sync', manual: false });
+}
+
+function unihubSyncNow() {
+  if(!_unihubHelper) return;
+  if(!_unihubSignedIn()) { _unihubRenderSyncStatus('Спершу увійди в StudentHub.'); return; }
+  _unihubHeld = null;
+  _unihubHelperState = 'working';
+  _unihubRenderSyncStatus('Відкриваю UniHub у фоні…');
+  renderUnihubGrades();
+  _unihubTellHelper({ type: 'sync', manual: true });
+}
+
+// У UniHub на цьому комп'ютері може бути відкритий чужий акаунт. Імені
+// там надійно не прочитати, тож звіряємо групу: не та — самі не пишемо, а
+// питаємо.
+function _unihubForeignGroup(list) {
+  var g = list.filter(function(p){ return p && p.kind === 'grades' && p.meta; })[0];
+  var theirs = g ? _clipStr(g.meta.group, 40).trim().toUpperCase() : '';
+  var mine = String(group && group.name || '').trim().toUpperCase();
+  var shape = /^\d{3}-[^\s-]+-[^\s-]+\d{2}$/;
+  return shape.test(theirs) && shape.test(mine) && theirs !== mine ? theirs : '';
+}
+function acceptUnihubHeld(yes) {
+  var h = _unihubHeld;
+  _unihubHeld = null;
+  if(yes && h) _unihubApply(h.list); else _unihubAutoPause();
+  renderUnihubGrades();
+}
+
+window.addEventListener('message', function(e){
+  if(e.source !== window || e.origin !== location.origin) return;
+  var d = e.data;
+  if(!d || typeof d !== 'object' || d.source !== 'unihub-helper') return;
+  if(d.type === 'hello') {
+    var first = !_unihubHelper;
+    _unihubHelper = _clipStr(d.v, 12) || '1';
+    if(first) {
+      renderUnihubGrades();
+      if(document.getElementById('unihub-sync-modal')) openUnihubSync();
+      // Даємо базі віддати свіжіші дані з іншого пристрою: можливо,
+      // оновлювати вже нічого.
+      setTimeout(_unihubMaybeAuto, 9000);
+    }
+    return;
+  }
+  if(d.type === 'status') {
+    _unihubHelperState = ['working','login','error'].indexOf(d.state) !== -1 ? d.state : '';
+    if(d.state === 'login') _unihubAutoPause();
+    if(d.state !== 'done') _unihubRenderSyncStatus(_clipStr(d.text, 200));
+    renderUnihubGrades();
+    return;
+  }
+  if(d.type === 'data') {
+    // Не увійшли або група ще не завантажилась — не підтверджуємо: скрипт
+    // притримає дані й віддасть, коли буде кому.
+    if(!_unihubSignedIn() || !group || !group.name || !Array.isArray(d.payloads)) return;
+    _unihubTellHelper({ type: 'ack', at: d.at });
+    if(d.at === _unihubLastAt) return;
+    _unihubLastAt = d.at;
+    _unihubHelperState = '';
+    var list = d.payloads.slice(0, 5);
+    var other = _unihubForeignGroup(list);
+    if(other) {
+      _unihubHeld = { list: list, group: other };
+      _unihubRenderSyncStatus('В UniHub відкрито групу ' + other + ' — підтверди перенесення над таблицею оцінок.');
+      renderUnihubGrades();
+      return;
+    }
+    if(!_unihubApply(list).length) _unihubRenderSyncStatus('UniHub нічого не віддав. Спробуй ще раз трохи згодом.');
+  }
+});
+var _unihubLastAt = 0;
+// Скрипт міг завантажитися раніше за сторінку — гукаємо його.
+_unihubTellHelper({ type: 'who' });
+setInterval(_unihubMaybeAuto, 5 * 60000);
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) setTimeout(_unihubMaybeAuto, 3000); });
+
 // Слухаємо лише UniHub. Повідомлення з будь-якого іншого сайту
 // ігноруються мовчки, навіть якщо за формою схожі.
 window.addEventListener('message', function(e){
@@ -3734,18 +3625,13 @@ window.addEventListener('message', function(e){
   if(e.data.source !== 'unihub-bridge') return;
   _unihubSyncStarted = 0;
   var list = Array.isArray(e.data.payloads) ? e.data.payloads.slice(0, 5) : [e.data.payload];
-  var done = list.map(_unihubAccept).filter(Boolean);
+  var done = _unihubApply(list);
   if(!done.length) return;
-  _unihubRenderAll();
   try { localStorage.setItem('sh_unihub_bm_installed', '1'); } catch(err) {}
-  var names = { grades: 'оцінки', week: 'тиждень', exams: 'сесія' };
-  var summary = done.map(function(d){ return names[d.kind] + ' (' + d.items.length + ')'; }).join(', ');
-  _unihubToast('UniHub: оновлено — ' + summary);
-  _unihubRenderSyncStatus('Готово: ' + summary + '.');
   if((e.data.v || 1) < UNIHUB_BRIDGE_VERSION) {
     // Стара закладка вміє менше (лише одну сторінку за раз). Дані
     // приймаємо, але підказуємо оновити.
-    setTimeout(function(){ _unihubToast('Закладка застаріла — онови її: «Оцінки» → «Синхронізувати» → «Як встановити».', 5200); }, 4200);
+    setTimeout(function(){ _unihubToast('Закладка застаріла — онови її: «Оцінки» → «Синхронізувати» → «Без розширення».', 5200); }, 4200);
   }
   try { e.source.postMessage({ type: 'unihub-ok', kinds: done.map(function(d){ return d.kind; }) }, UNIHUB_ORIGIN); } catch(err) {}
 });
@@ -3796,26 +3682,43 @@ function renderUnihubGrades() {
   var el = document.getElementById('unihub-grades');
   if(!el) return;
   var g = _unihubData.grades;
+  var note = _unihubHelperNote();
   if(!g || !g.items.length) {
-    el.innerHTML =
+    el.innerHTML = note +
       '<div class="uhg-empty">' +
         '<div><b>Оцінки з UniHub</b><br><span>Офіційний журнал: модулі, МК, ECTS і підсумок — у цій таблиці, з можливістю правити.</span></div>' +
-        '<button class="btn a" type="button" onclick="openUnihubSync(\'grades\')">Підключити UniHub</button>' +
+        '<button class="btn a" type="button" onclick="openUnihubSync(\'grades\')">' + (_unihubHelper ? 'Завантажити' : 'Підключити UniHub') + '</button>' +
       '</div>';
     return;
   }
   var m = g.meta || {};
-  el.innerHTML =
+  el.innerHTML = note +
     '<div class="uhg-bar">' +
       '<div class="uhg-bar-text"><b>Джерело: UniHub</b> · ' +
         escHtml([m.group, m.year, m.semester].filter(Boolean).join(' · ')) +
         ' · оновлено ' + escHtml(_unihubAgo(g.at)) +
+        (_unihubHelper && _unihubAutoOn() ? ' · <span class="uhg-auto">само</span>' : '') +
         (m.average ? ' · середній <b>' + escHtml(m.average) + '</b>' : '') +
         '<div class="uhg-bar-hint">Твої правки позначаються «вручну» й не зникають при оновленні; ↺ повертає число з UniHub. ' +
         'Семестр ще йде, тож FX тут означає «ще не набрано», а не «не здав».</div>' +
       '</div>' +
-      '<button class="btn" type="button" onclick="openUnihubSync(\'grades\')">Синхронізувати</button>' +
+      '<button class="btn" type="button" onclick="openUnihubSync(\'grades\')"' + (_unihubHelperState === 'working' ? ' disabled' : '') + '>' +
+        (_unihubHelperState === 'working' ? 'Оновлюю…' : 'Синхронізувати') + '</button>' +
     '</div>';
+}
+
+function _unihubHelperNote() {
+  if(_unihubHeld) {
+    return '<div class="uhg-note"><div>В UniHub на цьому пристрої відкрито групу <b>' + escHtml(_unihubHeld.group) +
+      '</b>, а ти в <b>' + escHtml(group.name || '') + '</b>. Можливо, там увійшов хтось інший.</div>' +
+      '<div class="uhs-row"><button class="btn" type="button" onclick="acceptUnihubHeld(false)">Не переносити</button>' +
+      '<button class="btn" type="button" onclick="acceptUnihubHeld(true)">Це мої оцінки</button></div></div>';
+  }
+  if(_unihubHelperState === 'login') {
+    return '<div class="uhg-note"><div>UniHub просить увійти. Увійди там — оцінки прийдуть сюди самі.</div>' +
+      '<div class="uhs-row"><button class="btn a" type="button" onclick="openUnihubPage()">Увійти в UniHub ↗</button></div></div>';
+  }
+  return '';
 }
 
 function renderUnihubExams() {
@@ -3896,6 +3799,10 @@ function closeUnihubSync() {
 }
 
 function copyUnihubBookmarklet(btn) {
+  if(typeof _unihubBridge !== 'function') {
+    _unihubLoadBridge().then(function(){ copyUnihubBookmarklet(btn); }, function(){ _unihubRenderSyncStatus('Не вдалося завантажити код закладки. Перевір інтернет.'); });
+    return;
+  }
   var code = _unihubBookmarkletHref();
   var done = function(){ var p = btn.textContent; btn.textContent = 'Скопійовано'; setTimeout(function(){ btn.textContent = p; }, 1500); };
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function(){ _copyZoomFallback(code, done); });
@@ -3907,16 +3814,49 @@ function openUnihubPage() {
   // лишається зв'язок із цією, і дані повертаються сюди, а не в нову.
   // Сторінка будь-яка — закладка сама дістане решту.
   window.open(UNIHUB_ORIGIN + '/dashboard', 'unihub');
-  _unihubRenderSyncStatus('Відкрив UniHub. Натисни там закладку «→ StudentHub».');
+  _unihubRenderSyncStatus(_unihubHelper
+    ? 'Відкрив UniHub. Увійди там — далі все зробиться само.'
+    : 'Відкрив UniHub. Натисни там закладку «→ StudentHub».');
 }
 
 function _unihubBookmarkInstalled() {
   try { return !!localStorage.getItem('sh_unihub_bm_installed'); } catch(e) { return false; }
 }
 
+// Де взяти Tampermonkey — розширення, що виконує скрипт. На телефоні без
+// розширень ставити нічого не треба: оцінки приходять з комп'ютера.
+function _unihubTamperStore() {
+  var ua = navigator.userAgent;
+  if(/Firefox\//.test(ua)) return 'https://addons.mozilla.org/firefox/addon/tampermonkey/';
+  if(/Edg(A)?\//.test(ua)) return 'https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd';
+  return 'https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo';
+}
+
+function _unihubSetupHtml() {
+  var ua = navigator.userAgent;
+  var phone = /Android|iPhone|iPad|iPod/i.test(ua);
+  var firefox = /Firefox\//.test(ua);
+  if(phone) {
+    return '<p class="uhs-lead">Налаштуй один раз <b>на комп\'ютері</b> — далі оцінки, сесія й посилання на пари ' +
+      'приходитимуть на телефон самі. Відкрий там StudentHub → «Оцінки» → «Підключити UniHub».</p>';
+  }
+  return '<p class="uhs-lead">Налаштовується один раз. Далі StudentHub сам оновлює оцінки, тиждень і сесію — ' +
+      'і на комп\'ютері, і на телефоні.</p>' +
+    '<ol class="uhs-steps">' +
+      '<li>Встанови розширення <b>Tampermonkey</b>.' +
+        '<div class="uhs-row"><a class="btn" target="_blank" rel="noopener" href="' + _unihubTamperStore() + '">Відкрити магазин ↗</a></div></li>' +
+      (firefox ? '' : '<li>Натисни праворуч угорі значок розширень 🧩 → <b>⋮</b> біля Tampermonkey → «Керувати розширенням» ' +
+        'і увімкни <b>«Дозволити користувацькі скрипти»</b> (Allow user scripts). Без цього скрипт мовчить. ' +
+        '<span class="uhs-dim">Немає такого пункту — увімкни «Режим розробника» на сторінці розширень.</span></li>') +
+      '<li>Встанови скрипт і натисни у вікні, що відкриється, «Встановити» (Install).' +
+        '<div class="uhs-row"><a class="btn a" target="_blank" rel="noopener" href="unihub-sync.user.js">Встановити скрипт ↗</a></div></li>' +
+      '<li>Онови цю сторінку. Якщо UniHub попросить — увійди в нього.</li>' +
+    '</ol>';
+}
+
 function openUnihubSync() {
   closeUnihubSync();
-  var installed = _unihubBookmarkInstalled();
+  var helper = !!_unihubHelper;
   var wrap = document.createElement('div');
   wrap.id = 'unihub-sync-modal';
   wrap.className = 'uhs-overlay';
@@ -3924,34 +3864,40 @@ function openUnihubSync() {
   wrap.innerHTML =
     '<div class="uhs-box" role="dialog" aria-label="Синхронізація з UniHub">' +
       '<div class="uhs-head"><b>Синхронізація з UniHub</b>' +
-        '<button type="button" class="uhs-x" onclick="closeUnihubSync()">✕</button></div>' +
-      '<p class="uhs-lead">Відкрий UniHub і натисни там закладку <b>«→ StudentHub»</b> — на будь-якій сторінці. ' +
-        'Вона сама збере оцінки, розклад тижня з посиланнями на пари й сесію твоєї групи.</p>' +
-      '<div class="uhs-row"><button class="btn a" type="button" onclick="openUnihubPage()">Відкрити UniHub ↗</button></div>' +
-      '<details class="uhs-install"' + (installed ? '' : ' open') + '>' +
-        '<summary>' + (installed ? 'Як встановити закладку (наприклад, на іншому пристрої)' : 'Спершу — один раз встанови закладку') + '</summary>' +
+        '<button type="button" class="uhs-x" aria-label="Закрити" onclick="closeUnihubSync()">✕</button></div>' +
+      (helper
+        ? '<p class="uhs-lead">Автосинхронізацію підключено. UniHub ненадовго відкриється у фоновій вкладці й закриється сам.</p>' +
+          '<div class="uhs-row"><button class="btn a" type="button" onclick="unihubSyncNow()">Оновити ще раз</button></div>' +
+          '<label class="uhs-check"><input type="checkbox"' + (_unihubAutoOn() ? ' checked' : '') + ' onchange="setUnihubAuto(this.checked)"> ' +
+            '<span>Оновлювати само, коли даним більше 6 годин</span></label>'
+        : _unihubSetupHtml()) +
+      '<div class="uhs-status" id="unihub-sync-status" role="status"></div>' +
+      '<details class="uhs-install"' + (!helper && _unihubBookmarkInstalled() ? ' open' : '') + '>' +
+        '<summary>Без розширення — закладкою, вручну</summary>' +
         '<div class="uhs-install-body">' +
-          '<p><b>Комп\'ютер:</b> перетягни кнопку нижче на панель закладок (Ctrl+Shift+B, якщо панелі не видно).</p>' +
+          '<p>Відкрий UniHub і натисни там закладку <b>«→ StudentHub»</b> — на будь-якій сторінці. Натискати треба щоразу, коли хочеш оновити.</p>' +
+          '<div class="uhs-row"><button class="btn" type="button" onclick="openUnihubPage()">Відкрити UniHub ↗</button></div>' +
+          '<p><b>Як поставити на комп\'ютері:</b> перетягни кнопку нижче на панель закладок (Ctrl+Shift+B, якщо панелі не видно).</p>' +
           '<div class="uhs-row"><a class="btn a" id="unihub-bookmarklet" draggable="true">→ StudentHub</a>' +
             '<button class="btn" type="button" onclick="copyUnihubBookmarklet(this)">Скопіювати код</button></div>' +
-          '<p><b>Телефон:</b> додай у закладки будь-яку сторінку, потім відредагуй закладку: назви «→ StudentHub», ' +
+          '<p><b>На телефоні:</b> додай у закладки будь-яку сторінку, потім відредагуй закладку: назви «→ StudentHub», ' +
             'а в поле адреси встав скопійований код.</p>' +
-          '<p class="uhs-dim">Якщо закладка вже стоїть, але StudentHub підказує, що вона застаріла, — заміни її адресу новим кодом.</p>' +
         '</div>' +
       '</details>' +
-      '<div class="uhs-note">Закладка лише читає текст сторінок UniHub і передає його тільки на цей сайт. ' +
-        'Пароль, cookies і токени вона не бачить. Перенесене видно тільки тобі.</div>' +
-      '<div class="uhs-status" id="unihub-sync-status"></div>' +
+      '<div class="uhs-note">Обидва способи лише читають сторінки UniHub, де ти вже увійшов, і передають оцінки тільки на цей сайт. ' +
+        'Пароль від UniHub StudentHub не просить і не зберігає. Перенесене видно тільки тобі.</div>' +
     '</div>';
   document.body.appendChild(wrap);
   // href ставимо властивістю, а не в розмітці: так код закладки не
   // проходить через HTML-розбір і не ламається на лапках.
   var bm = document.getElementById('unihub-bookmarklet');
-  bm.href = _unihubBookmarkletHref();
   bm.onclick = function(e){
     e.preventDefault();
     alert('Цю кнопку не треба натискати тут — перетягни її на панель закладок, а натискай уже на сторінці UniHub.');
   };
+  _unihubLoadBridge().then(function(){ bm.href = _unihubBookmarkletHref(); }, function(){});
+  // Скрипт уже стоїть — натиснув «Синхронізувати», отже, оновлюємо.
+  if(helper && _unihubHelperState !== 'working') unihubSyncNow();
 }
 
 document.addEventListener('keydown', function(e){

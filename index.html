@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 <script>
-const APP_BUILD = '256';
+const APP_BUILD = '257';
 // Раніше тут при кожній новій збірці (і при найпершому візиті) сторінка
 // після завантаження перезавантажувала себе ще раз — щоб обійти старий
 // кеш. Але свіжий index.html на той момент уже завантажений, а app.js і
@@ -82,7 +82,7 @@ if ('serviceWorker' in navigator) {
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="style.css?v=256">
+<link rel="stylesheet" href="style.css?v=257">
 <style>
 /* Prevent text selection during long-press on messages */
 .msg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -487,13 +487,13 @@ function _loadKaTeX() {
           <table>
             <thead><tr><th scope="col">Державна шкала</th><th scope="col">Визначення за ECTS</th><th scope="col">Бали</th><th scope="col">ECTS</th></tr></thead>
             <tbody>
-            <tr class="gs-good"><th scope="rowgroup">Відмінно <b>5</b></th><td><b>Відмінно</b> – відмінне виконання лише з незначною кількістю помилок</td><td class="gs-pts">90–100</td><td class="gs-ects"><span>A</span></td></tr>
-            <tr class="gs-ok"><th scope="rowgroup" rowspan="2">Добре <b>4</b></th><td><b>Дуже добре</b> – вище середнього рівня з кількома помилками</td><td class="gs-pts">82–89</td><td class="gs-ects"><span>B</span></td></tr>
-            <tr class="gs-ok"><td><b>Добре</b> – в загальному правильна робота з певною кількістю грубих помилок</td><td class="gs-pts">75–81</td><td class="gs-ects"><span>C</span></td></tr>
-            <tr class="gs-mid"><th scope="rowgroup" rowspan="2">Задовільно <b>3</b></th><td><b>Задовільно</b> – непогано, але зі значною кількістю недоліків</td><td class="gs-pts">69–74</td><td class="gs-ects"><span>D</span></td></tr>
-            <tr class="gs-mid"><td><b>Достатньо</b> – виконання задовольняє мінімальні критерії</td><td class="gs-pts">60–68</td><td class="gs-ects"><span>E</span></td></tr>
-            <tr class="gs-bad"><th scope="rowgroup" rowspan="2">Незадовільно <b>2</b></th><td><b>Незадовільно</b> – потрібно попрацювати перед тим, як отримати залік або екзамен (без повторного вивчення модуля)</td><td class="gs-pts">35–59</td><td class="gs-ects"><span>FX</span></td></tr>
-            <tr class="gs-bad"><td><b>Незадовільно</b> – необхідна серйозна подальша робота (повторне вивчення модуля)</td><td class="gs-pts">&lt;35</td><td class="gs-ects"><span>F</span></td></tr>
+            <tr class="gs-a"><th scope="rowgroup">Відмінно <b>5</b></th><td><b>Відмінно</b> – відмінне виконання лише з незначною кількістю помилок</td><td class="gs-pts">90–100</td><td class="gs-ects"><span>A</span></td></tr>
+            <tr class="gs-b"><th scope="rowgroup" rowspan="2">Добре <b>4</b></th><td><b>Дуже добре</b> – вище середнього рівня з кількома помилками</td><td class="gs-pts">82–89</td><td class="gs-ects"><span>B</span></td></tr>
+            <tr class="gs-c"><td><b>Добре</b> – в загальному правильна робота з певною кількістю грубих помилок</td><td class="gs-pts">75–81</td><td class="gs-ects"><span>C</span></td></tr>
+            <tr class="gs-d"><th scope="rowgroup" rowspan="2">Задовільно <b>3</b></th><td><b>Задовільно</b> – непогано, але зі значною кількістю недоліків</td><td class="gs-pts">69–74</td><td class="gs-ects"><span>D</span></td></tr>
+            <tr class="gs-d"><td><b>Достатньо</b> – виконання задовольняє мінімальні критерії</td><td class="gs-pts">60–68</td><td class="gs-ects"><span>E</span></td></tr>
+            <tr class="gs-f"><th scope="rowgroup" rowspan="2">Незадовільно <b>2</b></th><td><b>Незадовільно</b> – потрібно попрацювати перед тим, як отримати залік або екзамен (без повторного вивчення модуля)</td><td class="gs-pts">35–59</td><td class="gs-ects"><span>FX</span></td></tr>
+            <tr class="gs-f"><td><b>Незадовільно</b> – необхідна серйозна подальша робота (повторне вивчення модуля)</td><td class="gs-pts">&lt;35</td><td class="gs-ects"><span>F</span></td></tr>
             </tbody>
           </table>
         </section>
@@ -878,7 +878,7 @@ window._authInfo = function() {
 };
 </script>
 
-<script src="app.js?v=256"></script>
+<script src="app.js?v=257"></script>
 
 <div id="course-contents-modal" class="sheet-ov" style="display:none" onclick="if(event.target===this)closeCourseContents()">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cc-title">

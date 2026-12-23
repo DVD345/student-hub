@@ -19,9 +19,10 @@
   --card:  #0f0f1e;
   --success:#38d07a;
   --warning:#f0a030;
-  /* Кольори оцінок: 5, 4, 3, 2 — ті самі, що в UniHub. Від теми не залежать — інакше «добре»
+  /* Кольори оцінок за буквою ECTS — ті самі, що в журналі UniHub. Від теми не залежать — інакше «добре»
      ставало фіолетовим або зеленим, як «відмінно». */
-  --gr-5:#10b981; --gr-4:#3b82f6; --gr-3:#f59e0b; --gr-2:#ef4444;
+  --gr-a:#10b981; --gr-b:#84cc16; --gr-c:#eab308; --gr-d:#f97316; --gr-f:#ef4444;
+  --info:#5cb8ff;
 
   --g-accent: linear-gradient(135deg,#f0c040 0%,#ff9000 100%);
   --g-danger: linear-gradient(135deg,#e05050 0%,#b02020 100%);
@@ -137,7 +138,8 @@
 /* На світлому тлі ті самі кольори темніші, щоб читались. data-ct-light
    ставить app.js, коли у «Своїй» темі вибрано світлий фон. */
 [data-theme="light"], [data-theme="custom"][data-ct-light] {
-  --gr-5:#059669; --gr-4:#2563eb; --gr-3:#d97706; --gr-2:#dc2626;
+  --gr-a:#047857; --gr-b:#4d7c0f; --gr-c:#a16207; --gr-d:#c2410c; --gr-f:#dc2626;
+  --info:#1d6fd0;
 }
 [data-theme="custom"][data-ct-light] { --success:#1f9d55; --warning:#c77700; }
 
@@ -1881,7 +1883,7 @@ body.deadlines-resizing .dl-width-resizer::before {
 .uh-kind[data-kind="Лекція"]      { color:#4caf50; }
 .uh-kind[data-kind="Практика"]    { color:#3fb9a8; }
 .uh-kind[data-kind="Лабораторна"] { color:#c58cff; }
-.uh-kind[data-kind="Консультація"]{ color:var(--gr-4); }
+.uh-kind[data-kind="Консультація"]{ color:var(--info); }
 .uh-kind[data-kind="Екзамен"]     { color:var(--accent2); }
 .uh-kind[data-kind="Залік"]       { color:#e08a50; }
 /* Світлий фон: ті самі відтінки, але темніші — бліді на білому не читались. */
@@ -3369,7 +3371,7 @@ body.deadlines-resizing .dl-width-resizer::before {
   border-radius: 999px;
   background: rgba(90,160,255,.12);
   border: 1px solid rgba(90,160,255,.24);
-  color: var(--gr-4);
+  color: var(--info);
   font-size: calc(11px * var(--ui-font-scale));
   font-weight: 700;
 }
@@ -3489,7 +3491,7 @@ html.auto-login #screen-login .auto-login-hint {
 @media (prefers-reduced-motion: reduce) { .auto-login-spin { animation:none; } }
 
 /* Шкала оцінювання під таблицею оцінок. Кольори --gr-* ті самі, якими
-   _grColor підсвічує бали: від 90, від 75, від 60 і нижче. */
+   _grColor підсвічує бали: від 90, 82, 75, 60 і нижче. */
 .grade-scale { margin-top:18px; background:var(--card); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; }
 .grade-scale h3 { padding:11px 14px; font-size:calc(14px * var(--ui-font-scale)); font-weight:700; color:var(--text); }
 .grade-scale table { width:100%; border-collapse:collapse; font-size:calc(12.5px * var(--ui-font-scale)); line-height:1.45; color:var(--text); }
@@ -3499,10 +3501,11 @@ html.auto-login #screen-login .auto-login-hint {
 .grade-scale .gs-pts { text-align:center; white-space:nowrap; font-weight:700; }
 .grade-scale .gs-ects, .grade-scale thead th:nth-child(n+3) { text-align:center; }
 .grade-scale .gs-ects span { font-weight:800; }
-.gs-good .gs-ects span, .gs-good th b { color:var(--gr-5); }
-.gs-ok .gs-ects span, .gs-ok th b { color:var(--gr-4); }
-.gs-mid .gs-ects span, .gs-mid th b { color:var(--gr-3); }
-.gs-bad .gs-ects span, .gs-bad th b { color:var(--gr-2); }
+.gs-a .gs-ects span { color:var(--gr-a); }
+.gs-b .gs-ects span { color:var(--gr-b); }
+.gs-c .gs-ects span { color:var(--gr-c); }
+.gs-d .gs-ects span { color:var(--gr-d); }
+.gs-f .gs-ects span { color:var(--gr-f); }
 @media (max-width:520px) {
   .grade-scale th, .grade-scale td { padding:7px 6px; }
   .grade-scale table { font-size:calc(11.5px * var(--ui-font-scale)); }

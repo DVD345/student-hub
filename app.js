@@ -6274,10 +6274,11 @@ function _grMaxF(arr){ return arr.reduce(function(s,g){return s+(parseFloat(g.ma
 function _grColor(s,x){
   if(!x) return 'var(--text2)';
   var p=s/x*100;
-  if(p>=90) return 'var(--gr-5)';
-  if(p>=75) return 'var(--gr-4)';
-  if(p>=60) return 'var(--gr-3)';
-  return 'var(--gr-2)';
+  if(p>=90) return 'var(--gr-a)';
+  if(p>=82) return 'var(--gr-b)';
+  if(p>=75) return 'var(--gr-c)';
+  if(p>=60) return 'var(--gr-d)';
+  return 'var(--gr-f)';
 }
 function _grFmt(s,x){ return x ? Math.round(s)+'/'+Math.round(x) : Math.round(s); }
 function _grFind(id){ return _grSubjects.find(function(s){return s.id===id;}); }
@@ -6375,7 +6376,9 @@ function _grUhFinalNote(subj, finalGrade){
   var differs = u.final != null && finalGrade != null && Math.round(u.final) !== Math.round(finalGrade);
   // ECTS належить офіційному числу; коли наше інше — показуємо обидва разом.
   var text = differs ? 'у UniHub ' + u.final + (u.ects ? ' ' + u.ects : '') : (u.ects || '');
-  return text ? ' <span class="gr-uh-note">' + escHtml(text) + '</span>' : '';
+  // Сама буква — кольором, як у журналі UniHub.
+  var hue = !differs && /^(A|B|C|D|E|FX|F)$/.test(text) ? {A:'a',B:'b',C:'c',D:'d',E:'d'}[text] || 'f' : '';
+  return text ? ' <span class="gr-uh-note"' + (hue ? ' style="color:var(--gr-' + hue + ')"' : '') + '>' + escHtml(text) + '</span>' : '';
 }
 
 // Коли журнал UniHub є, предмети з Moodle ховаємо: це той самий предмет

@@ -766,6 +766,52 @@ async function _ensureMoodleAuth() {
   return await _upgradeToMoodleAuth(token);
 }
 
+// Чи знає база, хто саме увійшов. Анонімна сесія теж «увійшла», але її
+// ідентифікатор випадковий, тож до особистих документів її не пустять.
+function _authIsMine() {
+  try {
+    var info = window._authInfo ? window._authInfo() : null;
+    return !!(info && info.signedIn && userData && userData.userid && String(info.uid) === String(userData.userid));
+  } catch(e) { return false; }
+}
+
+// Підтвердити вхід вдається лише тоді, коли відповідає Moodle. Раніше
+// спроба була одна: не відповів вчасно — і до перезавантаження сторінки
+// нічого особистого не зберігалося. Тепер пробуємо ще, дедалі рідше.
+var _authRetryTimer = null;
+var _authRetryCount = 0;
+var _AUTH_RETRY_MS = [4000, 15000, 45000, 120000, 300000, 600000];
+function _authRetryStop() {
+  clearTimeout(_authRetryTimer);
+  _authRetryTimer = null;
+  _authRetryCount = 0;
+}
+function _authRetryStart() {
+  if(_authRetryTimer || !token || _offlineReason === 'expired') return;
+  if(_authRetryCount >= _AUTH_RETRY_MS.length) return;
+  var uid = String(userData && userData.userid || '');
+  if(!uid) return;
+  _authRetryTimer = setTimeout(async function() {
+    var same = function(){ return token && String(userData && userData.userid || '') === uid; };
+    if(!same()) { _authRetryStop(); return; }
+    _authRetryCount++;
+    if(!_authIsMine()) await _upgradeToMoodleAuth(token);
+    // Поки чекали відповіді, людина могла вийти або змінити акаунт.
+    if(!same()) { _authRetryStop(); return; }
+    _authRetryTimer = null;
+    if(!_authIsMine()) {
+      if(_authRetryCount === 3) _unihubToast('Moodle не підтвердив вхід, тому оцінки й налаштування поки зберігаються лише на цьому пристрої. Пробуємо ще раз самі.', 9000);
+      _authRetryStart();
+      return;
+    }
+    _authRetryStop();
+    // Налаштування — першими й обов'язково: вони пишуться цілим
+    // документом, і непрочитані стерлися б порожніми при збереженні.
+    await startUserSettingsSync();
+    if(same()) _startUnihubSync();
+  }, _AUTH_RETRY_MS[_authRetryCount]);
+}
+
 // One entry per browser session, not per page load: initApp runs again on
 // every reload and on the cached-session path, and a line per refresh
 // would bury everything else in the log.
@@ -3366,9 +3412,17 @@ async function _unihubSaveRemote(kind) {
 var _unihubSyncWarned = false;
 function _unihubSyncError(err) {
   console.warn('[unihub] синхронізація між пристроями недоступна:', err && err.code || err);
+  var denied = err && err.code === 'permission-denied';
+  // Відмова ще не означає, що правила неправильні: найчастіше Moodle не
+  // підтвердив вхід, і база не знає, чий це документ. Тоді пробуємо
+  // увійти знову, а не радимо міняти правила.
+  if(denied && !_authIsMine() && _offlineReason !== 'expired') { _authRetryStart(); return; }
   if(_unihubSyncWarned) return;
   _unihubSyncWarned = true;
-  var denied = err && err.code === 'permission-denied';
+  if(denied && !_authIsMine()) {
+    _unihubToast('Сесія Moodle застаріла, тому оцінки зберігаються лише на цьому пристрої. Вийди й увійди знову.', 9000);
+    return;
+  }
   var admin = typeof userRole !== 'undefined' && /admin/.test(String(userRole));
   _unihubToast(denied && admin
     ? 'Оцінки не синхронізуються між пристроями: у правилах Firestore немає блоку unihubPrivate. Опублікуй firestore.rules.'
@@ -10231,6 +10285,7 @@ var filesSearchQuery='';
 
 // ── LOGOUT ──
 function doLogout(){
+  _authRetryStop();
   if(window.StudentQuiz) StudentQuiz.reset();
   unsubs.forEach(u=>u());
   if(chatUnsub)chatUnsub();

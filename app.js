@@ -2324,7 +2324,7 @@ async function _loadUnihubSchedule() {
 
   var built = collected && collected.builtAt ? new Date(collected.builtAt).toLocaleDateString('uk-UA') : null;
   body.innerHTML =
-    '<div class="schedule-fallback-card">' +
+    '<div class="schedule-fallback-card is-plain">' +
       '<div class="schedule-fallback-title">Розклад з UniHub' +
         (names.length ? ' <span class="online-count">' + names.length + '</span>' : '') + '</div>' +
       '<p class="schedule-fallback-copy">' +
@@ -6274,10 +6274,10 @@ function _grMaxF(arr){ return arr.reduce(function(s,g){return s+(parseFloat(g.ma
 function _grColor(s,x){
   if(!x) return 'var(--text2)';
   var p=s/x*100;
-  if(p>=90) return 'var(--success)';
-  if(p>=75) return 'var(--accent)';
-  if(p>=60) return 'var(--warning)';
-  return 'var(--accent2)';
+  if(p>=90) return 'var(--gr-5)';
+  if(p>=75) return 'var(--gr-4)';
+  if(p>=60) return 'var(--gr-3)';
+  return 'var(--gr-2)';
 }
 function _grFmt(s,x){ return x ? Math.round(s)+'/'+Math.round(x) : Math.round(s); }
 function _grFind(id){ return _grSubjects.find(function(s){return s.id===id;}); }
@@ -6569,10 +6569,10 @@ function _ratingSummaryHtml(){
       statCard('Rгнд · доп. бали',r.Rgnd.toFixed(2),'макс. 9')+
     '</div>'+
     (r.eligibleForBoost ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--success);margin-bottom:10px;">✅&nbsp;<span>Прохідний рівень для <b>підвищеної стипендії</b> (≥82 без Rгнд, кожен екзамен ≥90, кожен залік ≥75)</span></div>' : '')+
-    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
+    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:color-mix(in srgb,var(--warning) 12%,transparent);border:1px solid color-mix(in srgb,var(--warning) 30%,transparent);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
     // Раніше курсову доводилося вписувати вручну; тепер вона приходить сама.
     (_grVisibleSubjects().some(function(s){return _grIsUh(s)&&s._unihub.work;}) && (_grExtraItems||[]).some(function(it){return _grIsWork(it.name);})
-      ? '<div style="background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже прийшла з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
+      ? '<div style="background:color-mix(in srgb,var(--warning) 12%,transparent);border:1px solid color-mix(in srgb,var(--warning) 30%,transparent);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже прийшла з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
 }
 function renderRatingCalc(){
   var el=document.getElementById('rating-calc');
@@ -6588,7 +6588,7 @@ function renderRatingCalc(){
   }
   var segBtn=function(sid,type,label,activeColor){
     var active=_grExamType(_grFind(sid))===type;
-    return '<button onclick="grSetExamType(\''+escHtml(sid)+'\',\''+type+'\')" style="flex:1;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;border:none;border-right:1px solid rgba(255,255,255,.08);background:'+(active?activeColor:'transparent')+';color:'+(active?'#fff':'var(--text2)')+';">'+label+'</button>';
+    return '<button onclick="grSetExamType(\''+escHtml(sid)+'\',\''+type+'\')" style="flex:1;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;border:none;border-right:1px solid rgba(255,255,255,.08);background:'+(active?activeColor:'transparent')+';color:'+(active?(type==='exam'?'#07070f':'#fff'):'var(--text2)')+';">'+label+'</button>';
   };
 
   // Курсові з UniHub — у своєму блоці, поруч із вписаними вручну, а не
@@ -9185,6 +9185,7 @@ function _applyCustomThemeVars(bg,ac) {
   bg=bg||storedBg; ac=ac||storedAc;
   var dark=_isDarkCt(bg);
   var root=document.documentElement;
+  root.toggleAttribute('data-ct-light',!dark);
   root.style.setProperty('--ct-bg',bg);
   root.style.setProperty('--ct-bg2',dark?_mixHex(bg,'#ffffff',.04):_mixHex(bg,'#000000',.04));
   root.style.setProperty('--ct-bg3',dark?_mixHex(bg,'#ffffff',.09):_mixHex(bg,'#000000',.09));
@@ -9371,7 +9372,7 @@ function openCalDayPopup(dateStr) {
 
   dls.forEach(function(dl){
     const diff=dl.due-nowTs;
-    const color=diff<urgH*3600?'var(--accent2)':diff<warnD*86400?'var(--accent)':'var(--success)';
+    const color=diff<urgH*3600?'var(--accent2)':diff<warnD*86400?'var(--warning)':'var(--success)';
     const time=new Date(dl.due*1000).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
     const row=document.createElement('div');
     row.className='cal-popup-row';
@@ -10680,7 +10681,7 @@ function renderWidgetWeek() {
   if(!items.length){el.innerHTML='<div class="widget-empty">📭 Дедлайнів на тижні немає</div>';return;}
   el.innerHTML=items.map(function(d){
     var diff=d.due-now;
-    var color=diff<urgH*3600?'var(--accent2)':diff<warnD*86400?'var(--accent)':'var(--success)';
+    var color=diff<urgH*3600?'var(--accent2)':diff<warnD*86400?'var(--warning)':'var(--success)';
     var label=diff<172800?'Завтра':new Date(d.due*1000).toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
     var onclick=d.url&&d.url!=='#'?"openSafeUrl('"+escHtml(d.url)+"')":"go('deadlines')";
     return '<div class="widget-item" onclick="'+onclick+'" title="'+escHtml(d.name)+'"><span class="widget-item-dot" style="background:'+color+'"></span><span class="widget-item-name">'+escHtml(d.name)+'</span><span class="widget-item-meta">'+label+'</span></div>';

@@ -19,6 +19,9 @@
   --card:  #0f0f1e;
   --success:#38d07a;
   --warning:#f0a030;
+  /* Кольори оцінок: 5, 4, 3, 2. Від теми не залежать — інакше «добре»
+     ставало фіолетовим або зеленим, як «відмінно». */
+  --gr-5:#3ddc84; --gr-4:#5cb8ff; --gr-3:#ffab3d; --gr-2:#ff5c5c;
 
   --g-accent: linear-gradient(135deg,#f0c040 0%,#ff9000 100%);
   --g-danger: linear-gradient(135deg,#e05050 0%,#b02020 100%);
@@ -46,7 +49,7 @@
   --bg:#f0f1f8; --bg2:#fafaff; --bg3:#e4e5f0; --border:#d0d0e8;
   --text:#14142a; --text2:#5858a0; --card:#fff;
   --accent:#d4a800; --accent2:#e05050;
-  --success:#28b864; --warning:#e09020;
+  --success:#1f9d55; --warning:#c77700; --ac-rgb:212,168,0;
   --g-glass: linear-gradient(135deg,rgba(255,255,255,.7) 0%,rgba(255,255,255,.3) 100%);
   --g-login: radial-gradient(ellipse at 70% 10%,rgba(var(--ac-rgb),.15) 0%,transparent 60%),
              radial-gradient(ellipse at 10% 90%,rgba(224,80,80,.08) 0%,transparent 55%),#f0f1f8;
@@ -60,8 +63,8 @@
 [data-theme="midnight"] {
   --bg:#050510; --bg2:#080820; --bg3:#0d0d28;
   --border:#1a1a40; --card:#0a0a1e;
-  --text:#d0d8ff; --text2:#5560a0;
-  --accent:#a57fff; --accent2:#ff6b8a;
+  --text:#d0d8ff; --text2:#7783c4;
+  --accent:#a57fff; --accent2:#ff6b7a; --ac-rgb:165,127,255;
   --success:#3dd68c; --warning:#ffa040;
   --g-accent: linear-gradient(135deg,#a57fff 0%,#6040e0 100%);
   --g-glass:  linear-gradient(135deg,rgba(140,100,255,.06) 0%,rgba(140,100,255,.01) 100%);
@@ -80,7 +83,7 @@
   --bg:#0b0715; --bg2:#130c22; --bg3:#1e1434;
   --border:#3b2766; --card:#150e27;
   --text:#f4f0ff; --text2:#a99acb;
-  --accent:#bf7dff; --accent2:#ff5f9e; --ac-rgb:178,102,255;
+  --accent:#bf7dff; --accent2:#ff5f74; --ac-rgb:178,102,255;
   --success:#45e8a6; --warning:#ffb85c;
   --g-accent: linear-gradient(135deg,#c884ff 0%,#8a86ff 100%);
   --g-glass:  linear-gradient(135deg,rgba(178,102,255,.09) 0%,rgba(77,125,255,.03) 100%);
@@ -96,8 +99,8 @@
 [data-theme="forest"] {
   --bg:#060f08; --bg2:#0a1a0d; --bg3:#0f2214;
   --border:#1a3520; --card:#091208;
-  --text:#c8eac8; --text2:#4a7a4a;
-  --accent:#4ade80; --accent2:#f87171;
+  --text:#c8eac8; --text2:#6fa36f;
+  --accent:#4ade80; --accent2:#f87171; --ac-rgb:74,222,128;
   --success:#22c55e; --warning:#fbbf24;
   --g-accent: linear-gradient(135deg,#4ade80 0%,#16a34a 100%);
   --g-glass:  linear-gradient(135deg,rgba(74,222,128,.06) 0%,rgba(74,222,128,.01) 100%);
@@ -122,6 +125,7 @@
   --text:   var(--ct-text,   #eeeef5);
   --text2:  var(--ct-text2,  #6666a0);
   --accent: var(--ct-ac,     #f0c040);
+  --ac-rgb: var(--ct-ac-rgb, 240,192,64);
   --accent2:#e05050;
   --success:#38d07a;
   --warning:#f0a030;
@@ -130,12 +134,15 @@
   --sh-glow:   0 0 16px rgba(0,0,0,.4);
 }
 
+/* На світлому тлі ті самі кольори темніші, щоб читались. data-ct-light
+   ставить app.js, коли у «Своїй» темі вибрано світлий фон. */
+[data-theme="light"], [data-theme="custom"][data-ct-light] {
+  --gr-5:#15803d; --gr-4:#1d6fd0; --gr-3:#b45f06; --gr-2:#cf3030;
+}
+[data-theme="custom"][data-ct-light] { --success:#1f9d55; --warning:#c77700; }
+
 /* ── НЕОН — галочка біля вибору теми: світіння поверх будь-якої теми.
-   Колір бере з --ac-rgb, тож тут кожна тема називає свій акцент числами. */
-[data-neon][data-theme="light"]    { --ac-rgb:212,160,0; }
-[data-neon][data-theme="midnight"] { --ac-rgb:165,127,255; }
-[data-neon][data-theme="forest"]   { --ac-rgb:74,222,128; }
-[data-neon][data-theme="custom"]   { --ac-rgb:var(--ct-ac-rgb,240,192,64); }
+   Колір бере з --ac-rgb, який кожна тема називає вище. */
 [data-neon] {
   --neon2:var(--ac-rgb);
   --sh-sm: 0 0 0 1px rgba(var(--ac-rgb),.16), 0 0 22px rgba(var(--ac-rgb),.17);
@@ -346,6 +353,9 @@ a { text-decoration: none; color: inherit; }
   margin-bottom: 8px;
 }
 .login-brand h1 span { color: var(--accent); }
+/* Тло входу темне в будь-якій темі, тож на світлій текст поза формою
+   лишаємо світлим: інакше «Student» було чорним на чорному. */
+:is([data-theme="light"],[data-theme="custom"][data-ct-light]) :is(.login-brand,.login-security) { --text:#eeeef5; --text2:#8c8cbc; color:var(--text); }
 
 
 /* Card */
@@ -371,7 +381,7 @@ a { text-decoration: none; color: inherit; }
   background: linear-gradient(135deg, rgba(var(--ac-rgb),.04) 0%, transparent 60%);
   pointer-events: none;
 }
-[data-theme="light"] .auth-box {
+:is([data-theme="light"],[data-theme="custom"][data-ct-light]) .auth-box {
   background: rgba(255,255,255,.88);
   border-color: rgba(0,0,30,.07);
 }
@@ -421,7 +431,7 @@ a { text-decoration: none; color: inherit; }
   font-size: 11px;
   font-weight: 700;
   color: #0d0d0d;
-  background: linear-gradient(135deg,#f0c040,#e0a030);
+  background: var(--g-accent);
   padding: 7px 16px;
   border-radius: 999px;
   text-decoration: none;
@@ -515,6 +525,7 @@ a { text-decoration: none; color: inherit; }
   transition: transform .3s cubic-bezier(.4,0,.2,1);
 }
 [data-theme="light"] .sidebar { background: rgba(250,250,255,.9); }
+:is([data-theme="midnight"],[data-theme="forest"],[data-theme="custom"]) .sidebar { background:color-mix(in srgb, var(--bg2) 90%, transparent); }
 
 .sidebar-header { padding:16px 14px; display:flex; align-items:center; gap:9px; border-bottom:1px solid var(--border); }
 .sidebar-header .ico { width:34px; height:34px; display:block; flex-shrink:0; }
@@ -666,6 +677,7 @@ body.deadlines-resizing {
   position:sticky; top:0; z-index:100;
 }
 [data-theme="light"] .topbar { background:rgba(250,250,255,.85); }
+:is([data-theme="midnight"],[data-theme="forest"],[data-theme="custom"]) .topbar { background:color-mix(in srgb, var(--bg2) 86%, transparent); }
 #topbar-title { font-size:15px; font-weight:800; flex:1; letter-spacing:-.2px; }
 .topbar-menu { background:none; border:none; color:var(--text); font-size:21px; cursor:pointer; padding:4px; }
 
@@ -1869,9 +1881,15 @@ body.deadlines-resizing .dl-width-resizer::before {
 .uh-kind[data-kind="Лекція"]      { color:#4caf50; }
 .uh-kind[data-kind="Практика"]    { color:#3fb9a8; }
 .uh-kind[data-kind="Лабораторна"] { color:#c58cff; }
-.uh-kind[data-kind="Консультація"]{ color:#f0c040; }
-.uh-kind[data-kind="Екзамен"]     { color:#e05050; }
+.uh-kind[data-kind="Консультація"]{ color:var(--gr-4); }
+.uh-kind[data-kind="Екзамен"]     { color:var(--accent2); }
 .uh-kind[data-kind="Залік"]       { color:#e08a50; }
+/* Світлий фон: ті самі відтінки, але темніші — бліді на білому не читались. */
+:is([data-theme="light"],[data-theme="custom"][data-ct-light]) :is(.uh-kind[data-kind="Лекція"],.cc-done) { color:#15803d; }
+:is([data-theme="light"],[data-theme="custom"][data-ct-light]) .uh-kind[data-kind="Практика"] { color:#0f766e; }
+:is([data-theme="light"],[data-theme="custom"][data-ct-light]) :is(.uh-kind[data-kind="Лабораторна"],.uh-parity[data-parity="непарний"]) { color:#7c3aed; }
+:is([data-theme="light"],[data-theme="custom"][data-ct-light]) .uh-parity[data-parity="парний"] { color:#2f5fd0; }
+:is([data-theme="light"],[data-theme="custom"][data-ct-light]) .uh-kind[data-kind="Залік"] { color:#b4531a; }
 
 /* Dashboard "who's online" — reads the presence collection the chat page
    already maintains. */
@@ -2448,6 +2466,7 @@ body.deadlines-resizing .dl-width-resizer::before {
   box-shadow: 0 -4px 28px rgba(0,0,0,.5);
 }
 [data-theme="light"] .bottom-nav { background:rgba(250,250,255,.88); border-top-color:rgba(0,0,50,.08); }
+:is([data-theme="midnight"],[data-theme="violet"],[data-theme="forest"],[data-theme="custom"]) .bottom-nav { background:color-mix(in srgb, var(--bg2) 88%, transparent); border-top-color:var(--border); }
 .bottom-nav-inner { display:flex; justify-content:space-around; align-items:center; position:relative; }
 .bnav-slider {
   position:absolute;
@@ -3094,9 +3113,9 @@ body.deadlines-resizing .dl-width-resizer::before {
 }
 
 .schedule-result-chip.warn {
-  border-color: rgba(var(--ac-rgb),.34);
-  background: rgba(var(--ac-rgb),.10);
-  color: #f0c040;
+  border-color: color-mix(in srgb, var(--warning) 34%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  color: var(--warning);
 }
 
 .schedule-filter-actions,
@@ -3255,12 +3274,12 @@ body.deadlines-resizing .dl-width-resizer::before {
 }
 
 .schedule-status.is-warn {
-  color: #f0c040;
-  border-color: rgba(var(--ac-rgb),.28);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 28%, transparent);
 }
 
 .schedule-status.is-error {
-  color: #ff8f8f;
+  color: var(--accent2);
   border-color: rgba(255,102,102,.28);
 }
 
@@ -3278,6 +3297,8 @@ body.deadlines-resizing .dl-width-resizer::before {
   border: 1px solid color-mix(in srgb, var(--accent2) 24%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent2) 7%, transparent), rgba(255,255,255,.015));
 }
+/* Червонуватий вигляд — для помилок; сам розклад у звичайній рамці. */
+.schedule-fallback-card.is-plain { border-color:var(--border); background:rgba(255,255,255,.015); }
 
 .schedule-fallback-emo {
   font-size: calc(22px * var(--ui-font-scale));
@@ -3330,7 +3351,7 @@ body.deadlines-resizing .dl-width-resizer::before {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: rgba(8,8,15,.94);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   color: var(--text);
   font-weight: 800;
 }
@@ -3348,7 +3369,7 @@ body.deadlines-resizing .dl-width-resizer::before {
   border-radius: 999px;
   background: rgba(90,160,255,.12);
   border: 1px solid rgba(90,160,255,.24);
-  color: #9fc1ff;
+  color: var(--gr-4);
   font-size: calc(11px * var(--ui-font-scale));
   font-weight: 700;
 }
@@ -3356,14 +3377,14 @@ body.deadlines-resizing .dl-width-resizer::before {
 .schedule-week-badge.alt {
   background: rgba(var(--ac-rgb),.10);
   border-color: rgba(var(--ac-rgb),.24);
-  color: #f0c040;
+  color: var(--accent);
 }
 
 .schedule-table th.schedule-col-focus {
   background:
     linear-gradient(180deg, rgba(var(--ac-rgb),.14), rgba(var(--ac-rgb),.06)),
-    rgba(8,8,15,.94);
-  color: #ffd86b;
+    color-mix(in srgb, var(--bg) 94%, transparent);
+  color: var(--accent);
   box-shadow: inset 0 0 0 1px rgba(var(--ac-rgb),.28);
 }
 
@@ -3467,8 +3488,8 @@ html.auto-login #screen-login .auto-login-hint {
 @keyframes autoLoginSpin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .auto-login-spin { animation:none; } }
 
-/* Шкала оцінювання під таблицею оцінок. Кольори ті самі, якими _grColor
-   підсвічує бали: від 90, від 75, від 60 і нижче. */
+/* Шкала оцінювання під таблицею оцінок. Кольори --gr-* ті самі, якими
+   _grColor підсвічує бали: від 90, від 75, від 60 і нижче. */
 .grade-scale { margin-top:18px; background:var(--card); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; }
 .grade-scale h3 { padding:11px 14px; font-size:calc(14px * var(--ui-font-scale)); font-weight:700; color:var(--text); }
 .grade-scale table { width:100%; border-collapse:collapse; font-size:calc(12.5px * var(--ui-font-scale)); line-height:1.45; color:var(--text); }
@@ -3478,10 +3499,10 @@ html.auto-login #screen-login .auto-login-hint {
 .grade-scale .gs-pts { text-align:center; white-space:nowrap; font-weight:700; }
 .grade-scale .gs-ects, .grade-scale thead th:nth-child(n+3) { text-align:center; }
 .grade-scale .gs-ects span { font-weight:800; }
-.gs-good .gs-ects span, .gs-good th b { color:var(--success); }
-.gs-ok .gs-ects span, .gs-ok th b { color:var(--accent); }
-.gs-mid .gs-ects span, .gs-mid th b { color:var(--warning); }
-.gs-bad .gs-ects span, .gs-bad th b { color:var(--accent2); }
+.gs-good .gs-ects span, .gs-good th b { color:var(--gr-5); }
+.gs-ok .gs-ects span, .gs-ok th b { color:var(--gr-4); }
+.gs-mid .gs-ects span, .gs-mid th b { color:var(--gr-3); }
+.gs-bad .gs-ects span, .gs-bad th b { color:var(--gr-2); }
 @media (max-width:520px) {
   .grade-scale th, .grade-scale td { padding:7px 6px; }
   .grade-scale table { font-size:calc(11.5px * var(--ui-font-scale)); }

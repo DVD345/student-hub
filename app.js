@@ -3546,18 +3546,24 @@ var UNIHUB_AUTO_KEY = 'sh_unihub_auto';
 var UNIHUB_AUTO_TRY_KEY = 'sh_unihub_auto_try';
 var UNIHUB_AUTO_AGE = 6 * 3600000;    // старіші дані оновлюємо самі
 var UNIHUB_AUTO_RETRY = 3600000;      // але не частіше, ніж раз на годину
-var _unihubHelper = '';               // версія скрипта, якщо він є
+var _unihubHelper = '';               // версія помічника, якщо він є
+var _unihubQuiet = false;             // це розширення: працює без вкладок
+var UNIHUB_AUTO_QUIET_KEY = 'sh_unihub_auto_quiet';
 var _unihubHelperState = '';          // '', 'working', 'login', 'error'
 var _unihubHeld = null;               // дані іншої групи, чекають на згоду
 
-// Типово вимкнено: оновлення «само» відкриває вкладку UniHub, і людям це
-// заважає. Без вкладки не можна — журнал малюється лише всередині живої
-// сторінки. Свіже й так приходить, щойно людина сама зайде в UniHub.
+// Розширення оновлює непомітно, тож з ним «само» ввімкнено одразу. Скрипт
+// Tampermonkey для цього відкриває вкладку UniHub, і людям це заважає, —
+// з ним лише за бажанням. Вибір для кожного запам'ятовуємо окремо.
 function _unihubAutoOn() {
-  try { return localStorage.getItem(UNIHUB_AUTO_KEY) === '1'; } catch(e) { return false; }
+  try {
+    return _unihubQuiet
+      ? localStorage.getItem(UNIHUB_AUTO_QUIET_KEY) !== '0'
+      : localStorage.getItem(UNIHUB_AUTO_KEY) === '1';
+  } catch(e) { return _unihubQuiet; }
 }
 function setUnihubAuto(on) {
-  try { localStorage.setItem(UNIHUB_AUTO_KEY, on ? '1' : '0'); } catch(e) {}
+  try { localStorage.setItem(_unihubQuiet ? UNIHUB_AUTO_QUIET_KEY : UNIHUB_AUTO_KEY, on ? '1' : '0'); } catch(e) {}
   if(on) _unihubMaybeAuto();
 }
 function _unihubTellHelper(msg) {
@@ -3586,7 +3592,7 @@ function _unihubMaybeAuto() {
   try { last = +localStorage.getItem(UNIHUB_AUTO_TRY_KEY) || 0; } catch(e) {}
   if(now - last < UNIHUB_AUTO_RETRY) return;
   try { localStorage.setItem(UNIHUB_AUTO_TRY_KEY, String(now)); } catch(e) {}
-  _unihubTellHelper({ type: 'sync', manual: false });
+  _unihubTellHelper({ type: _unihubQuiet ? 'sync-quiet' : 'sync', manual: false });
 }
 
 function unihubSyncNow() {
@@ -3594,9 +3600,9 @@ function unihubSyncNow() {
   if(!_unihubSignedIn()) { _unihubRenderSyncStatus('Спершу увійди в StudentHub.'); return; }
   _unihubHeld = null;
   _unihubHelperState = 'working';
-  _unihubRenderSyncStatus('Відкриваю UniHub у фоні…');
+  _unihubRenderSyncStatus(_unihubQuiet ? 'З\'єднуюся з UniHub…' : 'Відкриваю UniHub у фоні…');
   renderUnihubGrades();
-  _unihubTellHelper({ type: 'sync', manual: true });
+  _unihubTellHelper({ type: _unihubQuiet ? 'sync-quiet' : 'sync', manual: true });
 }
 
 // У UniHub на цьому комп'ютері може бути відкритий чужий акаунт. Імені
@@ -3621,8 +3627,11 @@ window.addEventListener('message', function(e){
   var d = e.data;
   if(!d || typeof d !== 'object' || d.source !== 'unihub-helper') return;
   if(d.type === 'hello') {
-    var first = !_unihubHelper;
+    // Стоять обидва — слухаємо розширення: воно не відкриває вкладок.
+    if(_unihubQuiet && !d.quiet) return;
+    var first = !_unihubHelper || (!!d.quiet && !_unihubQuiet);
     _unihubHelper = _clipStr(d.v, 12) || '1';
+    _unihubQuiet = !!d.quiet;
     if(first) {
       renderUnihubGrades();
       if(document.getElementById('unihub-sync-modal')) openUnihubSync();
@@ -3880,15 +3889,9 @@ function _unihubBookmarkInstalled() {
   try { return !!localStorage.getItem('sh_unihub_bm_installed'); } catch(e) { return false; }
 }
 
-// Де взяти Tampermonkey — розширення, що виконує скрипт. На телефоні без
-// розширень ставити нічого не треба: оцінки приходять з комп'ютера.
-function _unihubTamperStore() {
-  var ua = navigator.userAgent;
-  if(/Firefox\//.test(ua)) return 'https://addons.mozilla.org/firefox/addon/tampermonkey/';
-  if(/Edg(A)?\//.test(ua)) return 'https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd';
-  return 'https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo';
-}
-
+// Як налаштувати. На Chrome, Edge й подібних — власне розширення: воно
+// читає UniHub непомітно. У Firefox невидимих сторінок немає, там лишається
+// скрипт для Tampermonkey. На телефоні ставити нічого не треба.
 function _unihubSetupHtml() {
   var ua = navigator.userAgent;
   var phone = /Android|iPhone|iPad|iPod/i.test(ua);
@@ -3897,18 +3900,40 @@ function _unihubSetupHtml() {
     return '<p class="uhs-lead">Налаштуй один раз <b>на комп\'ютері</b> — далі оцінки, сесія й посилання на пари ' +
       'приходитимуть на телефон самі після кожного оновлення. Відкрий там StudentHub → «Оцінки» → «Підключити UniHub».</p>';
   }
-  return '<p class="uhs-lead">Налаштовується один раз. Далі оцінки, тиждень і сесія оновлюються, щойно ти зайдеш у UniHub ' +
-      'або натиснеш «Синхронізувати», — і на комп\'ютері, і на телефоні.</p>' +
-    '<ol class="uhs-steps">' +
-      '<li>Встанови розширення <b>Tampermonkey</b>.' +
-        '<div class="uhs-row"><a class="btn" target="_blank" rel="noopener" href="' + _unihubTamperStore() + '">Відкрити магазин ↗</a></div></li>' +
-      (firefox ? '' : '<li>Натисни праворуч угорі значок розширень 🧩 → <b>⋮</b> біля Tampermonkey → «Керувати розширенням» ' +
-        'і увімкни <b>«Дозволити користувацькі скрипти»</b> (Allow user scripts). Без цього скрипт мовчить. ' +
-        '<span class="uhs-dim">Немає такого пункту — увімкни «Режим розробника» на сторінці розширень.</span></li>') +
-      '<li>Встанови скрипт і натисни у вікні, що відкриється, «Встановити» (Install).' +
-        '<div class="uhs-row"><a class="btn a" target="_blank" rel="noopener" href="unihub-sync.user.js">Встановити скрипт ↗</a></div></li>' +
+  if(firefox) {
+    return '<p class="uhs-lead">Налаштовується один раз. Далі оцінки, тиждень і сесія оновлюються, щойно ти зайдеш у UniHub ' +
+        'або натиснеш «Синхронізувати», — і на комп\'ютері, і на телефоні.</p>' +
+      '<ol class="uhs-steps">' +
+        '<li>Встанови розширення <b>Tampermonkey</b>.' +
+          '<div class="uhs-row"><a class="btn" target="_blank" rel="noopener" href="https://addons.mozilla.org/firefox/addon/tampermonkey/">Відкрити магазин ↗</a></div></li>' +
+        '<li>Встанови скрипт і натисни у вікні, що відкриється, «Встановити» (Install).' +
+          '<div class="uhs-row"><a class="btn a" target="_blank" rel="noopener" href="unihub-sync.user.js">Встановити скрипт ↗</a></div></li>' +
+        '<li>Онови цю сторінку. Якщо UniHub попросить — увійди в нього.</li>' +
+      '</ol>';
+  }
+  return '<p class="uhs-lead">Налаштовується один раз. Далі оцінки, тиждень і сесія оновлюються самі, без жодних вкладок, — ' +
+      'і на комп\'ютері, і на телефоні.</p>' +
+    _unihubExtSteps();
+}
+
+// Розширення поки не в магазині, тож ставиться з теки. Адресу сторінки
+// розширень сайт відкрити не може — браузер забороняє, лише скопіювати.
+function _unihubExtSteps() {
+  var page = /Edg\//.test(navigator.userAgent) ? 'edge://extensions' : 'chrome://extensions';
+  return '<ol class="uhs-steps">' +
+      '<li>Завантаж архів і розпакуй його туди, де він лишиться: наприклад, у «Документи». Видалиш теку — розширення зникне.' +
+        '<div class="uhs-row"><a class="btn a" href="studenthub-sync.zip" download>Завантажити розширення</a></div></li>' +
+      '<li>Відкрий сторінку <b>' + page + '</b> — встав адресу в новій вкладці.' +
+        '<div class="uhs-row"><button class="btn" type="button" onclick="_unihubCopyText(\'' + page + '\', this)">Скопіювати адресу</button></div></li>' +
+      '<li>Увімкни <b>«Режим розробника»</b>, натисни <b>«Завантажити розпаковане»</b> (Load unpacked) і вибери теку <b>StudentHub-Sync</b>.</li>' +
       '<li>Онови цю сторінку. Якщо UniHub попросить — увійди в нього.</li>' +
     '</ol>';
+}
+
+function _unihubCopyText(text, btn) {
+  var done = function(){ var p = btn.textContent; btn.textContent = 'Скопійовано'; setTimeout(function(){ btn.textContent = p; }, 1500); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function(){ _copyZoomFallback(text, done); });
+  else _copyZoomFallback(text, done);
 }
 
 function openUnihubSync() {
@@ -3923,10 +3948,15 @@ function openUnihubSync() {
       '<div class="uhs-head"><b>Синхронізація з UniHub</b>' +
         '<button type="button" class="uhs-x" aria-label="Закрити" onclick="closeUnihubSync()">✕</button></div>' +
       (helper
-        ? '<p class="uhs-lead">Скрипт підключено. Зайдеш у UniHub — свіжі дані перенесуться самі. За кнопкою UniHub ненадовго відкриється у фоновій вкладці й закриється.</p>' +
+        ? '<p class="uhs-lead">' + (_unihubQuiet
+            ? 'Розширення підключено. Оцінки, тиждень і сесія оновлюються непомітно, вкладки не відкриваються.'
+            : 'Скрипт підключено. Зайдеш у UniHub — свіжі дані перенесуться самі. За кнопкою UniHub ненадовго відкриється у фоновій вкладці й закриється.') + '</p>' +
           '<div class="uhs-row"><button class="btn a" type="button" onclick="unihubSyncNow()">Оновити ще раз</button></div>' +
           '<label class="uhs-check"><input type="checkbox"' + (_unihubAutoOn() ? ' checked' : '') + ' onchange="setUnihubAuto(this.checked)"> ' +
-            '<span>Відкривати UniHub без мене, коли даним більше 6 годин</span></label>'
+            '<span>' + (_unihubQuiet ? 'Оновлювати само, коли даним більше 6 годин' : 'Відкривати UniHub без мене, коли даним більше 6 годин') + '</span></label>' +
+          (_unihubQuiet || /Firefox\/|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? '' :
+            '<details class="uhs-install"><summary>Хочу, щоб оновлювалось без вкладок</summary><div class="uhs-install-body">' +
+              '<p>Постав розширення StudentHub, воно замінить скрипт. Tampermonkey після цього можна видалити.</p>' + _unihubExtSteps() + '</div></details>')
         : _unihubSetupHtml()) +
       '<div class="uhs-status" id="unihub-sync-status" role="status"></div>' +
       '<details class="uhs-install"' + (!helper && _unihubBookmarkInstalled() ? ' open' : '') + '>' +

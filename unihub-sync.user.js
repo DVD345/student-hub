@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StudentHub — автосинхронізація з UniHub
 // @namespace    https://dvd345.github.io/student-hub/
-// @version      1.0.0
+// @version      1.0.1
 // @description  Сам переносить твої оцінки, тиждень і сесію з UniHub у StudentHub. Пароль не читає й нікуди більше нічого не надсилає.
 // @match        https://unihub.kart.edu.ua/*
 // @match        https://dvd345.github.io/student-hub/*
@@ -24,9 +24,15 @@
 //   status — що зараз відбувається у вкладці UniHub;
 //   data   — зібране, чекає, поки StudentHub підтвердить отримання.
 // Зібране стирається одразу після передачі, а непередане — за три дні.
+//
+// Той самий код працює і в розширенні StudentHub (тека extension): там GM
+// підставляє bridge.js, а GM.quiet означає, що замість вкладки UniHub
+// відкривається невидима сторінка.
 (function () {
   'use strict';
-  var VER = '1.0.0';
+  if (typeof GM === 'undefined') return;
+  var QUIET = !!GM.quiet;
+  var VER = '1.0.1';
   var MARK = '#sh-sync';
   var DAY = 86400000;
   var get = function (k) { return GM.getValue(k, null); };
@@ -127,21 +133,21 @@
 
     window.addEventListener('message', async function (e) {
       if (e.origin !== location.origin || !e.data || e.data.source !== 'studenthub') return;
-      if (e.data.type === 'who') tell({ type: 'hello', v: VER });
-      else if (e.data.type === 'sync') start();
+      if (e.data.type === 'who') tell({ type: 'hello', v: VER, quiet: QUIET });
+      else if (e.data.type === (QUIET ? 'sync-quiet' : 'sync')) start();
       else if (e.data.type === 'ack') {
         var d = await get('data');
         if (d && d.at === e.data.at) await GM.deleteValue('data');
       }
     });
-    tell({ type: 'hello', v: VER });
+    tell({ type: 'hello', v: VER, quiet: QUIET });
 
     async function start() {
       if (job) return;
       var id = Date.now();
       job = { id: id, at: id, tab: null, text: '' };
       await set('req', { id: id, at: id });
-      tell({ type: 'status', state: 'working', text: 'Відкриваю UniHub у фоні…' });
+      tell({ type: 'status', state: 'working', text: QUIET ? 'З\'єднуюся з UniHub…' : 'Відкриваю UniHub у фоні…' });
       try {
         job.tab = await GM.openInTab('https://unihub.kart.edu.ua/dashboard' + MARK, { active: false, insert: true });
       } catch (e) {
@@ -154,7 +160,7 @@
       job = null;
       tell({ type: 'status', state: state, text: text });
       // Людина могла перейти в ту вкладку сама — тоді не закриваємо.
-      if (tab && typeof tab.close === 'function' && !document.hidden) { try { tab.close(); } catch (e) {} }
+      if (tab && typeof tab.close === 'function' && (QUIET || !document.hidden)) { try { tab.close(); } catch (e) {} }
     }
 
     for (;;) {

@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "StudentHub — оцінки з UniHub",
+  "version": "1.0.0",
+  "description": "Непомітно переносить твої оцінки, тиждень і сесію з UniHub у StudentHub. Пароль не читає й нікуди більше нічого не надсилає.",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "128": "icon.png"
+  },
+  "permissions": [
+    "offscreen",
+    "storage",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://unihub.kart.edu.ua/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://unihub.kart.edu.ua/*"
+      ],
+      "js": [
+        "no-socket.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://unihub.kart.edu.ua/*",
+        "https://dvd345.github.io/student-hub/*"
+      ],
+      "js": [
+        "bridge.js",
+        "collect.js",
+        "sync.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

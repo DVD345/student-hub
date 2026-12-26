@@ -3550,8 +3550,11 @@ var _unihubHelper = '';               // версія скрипта, якщо �
 var _unihubHelperState = '';          // '', 'working', 'login', 'error'
 var _unihubHeld = null;               // дані іншої групи, чекають на згоду
 
+// Типово вимкнено: оновлення «само» відкриває вкладку UniHub, і людям це
+// заважає. Без вкладки не можна — журнал малюється лише всередині живої
+// сторінки. Свіже й так приходить, щойно людина сама зайде в UniHub.
 function _unihubAutoOn() {
-  try { return localStorage.getItem(UNIHUB_AUTO_KEY) !== '0'; } catch(e) { return true; }
+  try { return localStorage.getItem(UNIHUB_AUTO_KEY) === '1'; } catch(e) { return false; }
 }
 function setUnihubAuto(on) {
   try { localStorage.setItem(UNIHUB_AUTO_KEY, on ? '1' : '0'); } catch(e) {}
@@ -3892,10 +3895,10 @@ function _unihubSetupHtml() {
   var firefox = /Firefox\//.test(ua);
   if(phone) {
     return '<p class="uhs-lead">Налаштуй один раз <b>на комп\'ютері</b> — далі оцінки, сесія й посилання на пари ' +
-      'приходитимуть на телефон самі. Відкрий там StudentHub → «Оцінки» → «Підключити UniHub».</p>';
+      'приходитимуть на телефон самі після кожного оновлення. Відкрий там StudentHub → «Оцінки» → «Підключити UniHub».</p>';
   }
-  return '<p class="uhs-lead">Налаштовується один раз. Далі StudentHub сам оновлює оцінки, тиждень і сесію — ' +
-      'і на комп\'ютері, і на телефоні.</p>' +
+  return '<p class="uhs-lead">Налаштовується один раз. Далі оцінки, тиждень і сесія оновлюються, щойно ти зайдеш у UniHub ' +
+      'або натиснеш «Синхронізувати», — і на комп\'ютері, і на телефоні.</p>' +
     '<ol class="uhs-steps">' +
       '<li>Встанови розширення <b>Tampermonkey</b>.' +
         '<div class="uhs-row"><a class="btn" target="_blank" rel="noopener" href="' + _unihubTamperStore() + '">Відкрити магазин ↗</a></div></li>' +
@@ -3920,10 +3923,10 @@ function openUnihubSync() {
       '<div class="uhs-head"><b>Синхронізація з UniHub</b>' +
         '<button type="button" class="uhs-x" aria-label="Закрити" onclick="closeUnihubSync()">✕</button></div>' +
       (helper
-        ? '<p class="uhs-lead">Автосинхронізацію підключено. UniHub ненадовго відкриється у фоновій вкладці й закриється сам.</p>' +
+        ? '<p class="uhs-lead">Скрипт підключено. Зайдеш у UniHub — свіжі дані перенесуться самі. За кнопкою UniHub ненадовго відкриється у фоновій вкладці й закриється.</p>' +
           '<div class="uhs-row"><button class="btn a" type="button" onclick="unihubSyncNow()">Оновити ще раз</button></div>' +
           '<label class="uhs-check"><input type="checkbox"' + (_unihubAutoOn() ? ' checked' : '') + ' onchange="setUnihubAuto(this.checked)"> ' +
-            '<span>Оновлювати само, коли даним більше 6 годин</span></label>'
+            '<span>Відкривати UniHub без мене, коли даним більше 6 годин</span></label>'
         : _unihubSetupHtml()) +
       '<div class="uhs-status" id="unihub-sync-status" role="status"></div>' +
       '<details class="uhs-install"' + (!helper && _unihubBookmarkInstalled() ? ' open' : '') + '>' +

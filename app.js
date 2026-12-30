@@ -2125,7 +2125,7 @@ function _installScheduleUi() {
   page.className = 'page';
   page.id = 'page-schedule';
   page.innerHTML = [
-    '<div class="page-header"><h2><i class=ic-calendar-range></i> Розклад</h2><p>Офіційний розклад з сайту універу прямо всередині StudentHub</p></div>',
+    '<div class="page-header"><h2>Розклад</h2><p>Офіційний розклад з сайту універу прямо всередині StudentHub</p></div>',
     // Розклад і посилання збираються з чужих сайтів, тож похибки тут
     // неминучі — а помітити їх може лише той, хто знає свої пари.
     '<div class="schedule-bugnote">',

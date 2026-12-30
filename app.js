@@ -10063,12 +10063,10 @@ function clearAIImg(){
 function aiKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAI();}}
 
 var _AI_PROXY = 'https://groq-proxy.dvdkunec.workers.dev';
-function _getAIToken() {
-  if(_AI_PROXY) return 'proxy';
-  return localStorage.getItem('sh_ai_key') || '';
-}
-function _getAIEndpoint() {
-  return _AI_PROXY || 'https://api.groq.com/openai/v1/chat/completions';
+// Проксі (workers/groq-proxy.js) пускає лише студентів, тож показуємо йому
+// підтвердження входу від Firebase. Ключа Groq на сайті немає.
+async function _getAIToken() {
+  try { return (window._getIdToken && await window._getIdToken()) || ''; } catch(e) { return ''; }
 }
 async function sendAI(){
   const inp=document.getElementById('ai-inp');
@@ -10161,21 +10159,27 @@ async function sendAI(){
     // the tightest rate limit, so "busy" has to degrade to a weaker
     // model rather than turning into an error the user sees.
     let data=null, lastError=null, usedModel=null;
+    const aiToken=await _getAIToken();
     for(const model of modelPlan.chain){
-      const r=await fetch(_getAIEndpoint(),{
+      const r=await fetch(_AI_PROXY,{
         method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+_getAIToken()},
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiToken},
         body:JSON.stringify({model,max_tokens:modelPlan.maxTokens,messages,temperature:0.35})
       });
       const d=await r.json();
       if(!d.error && d.choices && d.choices[0]){ data=d; usedModel=model; break; }
       lastError=d.error||{message:'HTTP '+r.status};
       console.warn('[ai] model '+model+' failed:', lastError.code||'', lastError.message||'');
+      // Відмовив сам проксі — інша модель тут не допоможе.
+      if(/^(login_required|too_many_requests|too_large|auth_unavailable)$/.test(lastError.code||'')) break;
     }
     if(!data){
       thinkingDiv.remove();
       var code=(lastError&&lastError.code)||'';
-      var msg = code==='rate_limit_exceeded'
+      if(code==='login_required' && !_authIsMine()) _authRetryStart();
+      var msg = code==='login_required'
+        ? (token ? '🔒 Moodle ще не підтвердив твій вхід. Спробуй за хвилину, а якщо не допоможе — вийди й увійди знову.' : '🔒 ШІ доступний після входу через Moodle.')
+        : code==='rate_limit_exceeded'
         ? '⏳ Ліміт запитів вичерпано — усі моделі зараз зайняті. Спробуй за хвилину.'
         : ('⚠️ Не вдалося отримати відповідь: '+((lastError&&lastError.message)||'невідома помилка'));
       appendAIMsg('other',msg);

@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 <script>
-const APP_BUILD = '260';
+const APP_BUILD = '261';
 // Раніше тут при кожній новій збірці (і при найпершому візиті) сторінка
 // після завантаження перезавантажувала себе ще раз — щоб обійти старий
 // кеш. Але свіжий index.html на той момент уже завантажений, а app.js і
@@ -82,7 +82,7 @@ if ('serviceWorker' in navigator) {
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="style.css?v=260">
+<link rel="stylesheet" href="style.css?v=261">
 <style>
 /* Prevent text selection during long-press on messages */
 .msg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -120,13 +120,13 @@ function _loadKaTeX() {
     _katexLoading = true;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css'; link.integrity = 'sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV'; link.crossOrigin = 'anonymous';
     document.head.appendChild(link);
     const s1 = document.createElement('script');
-    s1.src = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js';
+    s1.src = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js'; s1.integrity = 'sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8'; s1.crossOrigin = 'anonymous';
     s1.onload = () => {
       const s2 = document.createElement('script');
-      s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js';
+      s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js'; s2.integrity = 'sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05'; s2.crossOrigin = 'anonymous';
       s2.onload = () => { _katexLoaded = true; _katexLoading = false; _katexQueue.forEach(r=>r()); _katexQueue=[]; };
       document.head.appendChild(s2);
     };
@@ -168,7 +168,7 @@ function _loadKaTeX() {
       <div class="login-security-title">🔒 Ваші дані в безпеці</div>
       <p>
         Логін і пароль <strong style="color:var(--text)">не зберігаються</strong> на наших серверах.
-        Дані йдуть напряму до <strong style="color:var(--text)">do.kart.edu.ua</strong>.
+        Вони йдуть захищеним з'єднанням через наш проксі до <strong style="color:var(--text)">do.kart.edu.ua</strong>.
         <a href="https://github.com/DVD345/student-hub" target="_blank" rel="noopener" style="color:#38d07a;">Відкритий код ↗</a>
       </p>
       <div class="login-patreon-inline">
@@ -878,7 +878,7 @@ window._authInfo = function() {
 };
 </script>
 
-<script src="app.js?v=260"></script>
+<script src="app.js?v=261"></script>
 
 <div id="course-contents-modal" class="sheet-ov" style="display:none" onclick="if(event.target===this)closeCourseContents()">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cc-title">

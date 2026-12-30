@@ -2,8 +2,19 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Будь-хто, хто відкрив сайт: анонімну сесію отримує кожен відвідувач,
+    // навіть без логіна. Годиться лише для того, що й так видно всім.
     function isSignedIn() {
       return request.auth != null;
+    }
+    // Студент, чий вхід підтвердив Moodle. Такий токен видає тільки наш
+    // сервер, самому його не зробити.
+    function isStudent() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'custom';
+    }
+    function isBanned() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('banned', false) == true;
     }
     // Безпечне читання ролі: якщо документа немає або поля role немає —
     // повертає 'student', а не падає з помилкою (падіння = відмова).
@@ -13,7 +24,7 @@ service cloud.firestore {
         : 'student';
     }
     function myRole() {
-      return isSignedIn() ? roleOf(request.auth.uid) : 'student';
+      return isStudent() ? roleOf(request.auth.uid) : 'student';
     }
     function isAdmin() {
       return myRole() in ['admin', 'superadmin'];
@@ -22,19 +33,19 @@ service cloud.firestore {
       return myRole() in ['moderator', 'admin', 'superadmin'];
     }
 
-    // Групи — читати всім авторизованим.
+    // Групи — читати всім (список потрібен ще до входу).
     // ТИМЧАСОВО (вступна кампанія): створювати може будь-який авторизований.
     match /groups/{groupId} {
       allow read: if isSignedIn();
 
-      allow create: if isSignedIn()
+      allow create: if isStudent()
                     && request.resource.data.name is string
                     && request.resource.data.name.size() >= 3
                     && request.resource.data.name.size() <= 40;
 
       // Прив'язка до когорти Moodle — лише це поле і лише поки порожнє.
       allow update: if isAdmin()
-                    || (isSignedIn()
+                    || (isStudent()
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cohortId'])
                         && resource.data.get('cohortId', null) == null);
 
@@ -44,11 +55,11 @@ service cloud.firestore {
     // Профілі. Роль і бан може змінювати ТІЛЬКИ адмін — інакше будь-хто
     // призначив би себе суперадміном, записавши власний документ.
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId
+      allow read: if isStudent();
+      allow create: if isStudent() && request.auth.uid == userId
                     && !request.resource.data.keys().hasAny(['role', 'banned']);
       allow update: if isAdmin()
-                    || (isSignedIn() && request.auth.uid == userId
+                    || (isStudent() && request.auth.uid == userId
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['role', 'banned']));
       allow delete: if isAdmin();
@@ -57,50 +68,68 @@ service cloud.firestore {
     // Повідомлення: редагувати й видаляти — автор або модератор.
     // Окремо дозволено будь-кому міняти лише reactions (це і є реакції).
     match /messages/{id} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.get('uid', '') == request.auth.uid;
+      allow read: if isStudent();
+      allow create: if isStudent() && !isBanned()
+                    && request.resource.data.get('uid', '') == request.auth.uid;
       allow update: if isMod()
-                    || (isSignedIn() && resource.data.get('uid', '') == request.auth.uid)
-                    || (isSignedIn() && request.resource.data.diff(resource.data)
+                    || (isStudent() && resource.data.get('uid', '') == request.auth.uid
+                        && request.resource.data.get('uid', '') == request.auth.uid)
+                    || (isStudent() && request.resource.data.diff(resource.data)
                                           .affectedKeys().hasOnly(['reactions']));
-      allow delete: if isMod() || (isSignedIn() && resource.data.get('uid', '') == request.auth.uid);
+      allow delete: if isMod() || (isStudent() && resource.data.get('uid', '') == request.auth.uid);
     }
 
-    // Файли, матеріали, нотатки — будь-який авторизований (див. примітку нижче)
-    match /files/{id}     { allow read, write: if isSignedIn(); }
-    match /materials/{id} { allow read, write: if isSignedIn(); }
-    match /notes/{id}     { allow read, write: if isSignedIn(); }
+    // Файли й матеріали: додає студент від свого імені, видаляє автор або
+    // модератор. У старих записах автора не вказано — їх прибирає модератор.
+    match /files/{id} {
+      allow read: if isStudent();
+      allow create: if isStudent() && !isBanned()
+                    && request.resource.data.get('uid', '') == request.auth.uid;
+      allow update: if isMod();
+      allow delete: if isMod() || (isStudent() && resource.data.get('uid', '') == request.auth.uid);
+    }
+    match /materials/{id} {
+      allow read: if isStudent();
+      allow create: if isStudent() && !isBanned()
+                    && request.resource.data.get('uid', '') == request.auth.uid;
+      allow update: if isMod();
+      allow delete: if isMod() || (isStudent() && resource.data.get('uid', '') == request.auth.uid);
+    }
 
     // Посилання на Zoom. Курс у Moodle бачить лише той, хто в ньому
     // записаний, тож кожен збирає зі своїх курсів, а результат спільний:
     // інакше одногрупник із іншим набором курсів кнопок не побачить.
-    match /zoomLinks/{id} { allow read, write: if isSignedIn(); }
+    match /zoomLinks/{id} { allow read, write: if isStudent(); }
 
     // Те, що студент сам переніс з UniHub: оцінки, розклад сесії, тиждень.
     // Тільки власник — без винятку навіть для адмінів: це особисті оцінки.
     match /unihubPrivate/{userId} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
+      allow read, write: if isStudent() && request.auth.uid == userId;
     }
 
     // Налаштування користувача — кожен тільки своє
     match /userSettings/{userId} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
+      allow read, write: if isStudent() && request.auth.uid == userId;
     }
 
     // Присутність — кожен пише лише свою, бачать усі
     match /presence/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && request.auth.uid == id;
+      allow read: if isStudent();
+      allow write: if isStudent() && request.auth.uid == id;
     }
 
-    match /pinned/{id} { allow read, write: if isSignedIn(); }
+    // Закріплюють лише модератори
+    match /pinned/{id} {
+      allow read: if isStudent();
+      allow write: if isMod();
+    }
 
     // Журнал дій — дописують усі (входи, модератори), читає адмін.
     // Редагувати й стирати не можна нікому: журнал, який можна
     // переписати заднім числом, не має сенсу.
     match /auditLog/{id} {
       allow read: if isAdmin();
-      allow create: if isSignedIn();
+      allow create: if isStudent() && request.resource.data.get('actorId', '') == request.auth.uid;
       allow update, delete: if false;
     }
 

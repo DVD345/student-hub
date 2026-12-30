@@ -34,6 +34,17 @@ var GUEST_SECTION_INFO = {
 };
 
 // ── XSS PROTECTION ──
+// Для тексту всередині onclick="fn('…')". escHtml тут не рятує: браузер
+// спершу перетворює &#039; назад на лапку, а вже потім виконує код, тож
+// чужий текст з лапкою ставав частиною коду. Тут усе небезпечне
+// записується як \uXXXX і лишається просто текстом.
+function escJs(t) {
+  return (t == null ? '' : String(t)).replace(/[^\p{L}\p{N} _.,:;!?@()\/=+*%#-]/gu, function(ch) {
+    return Array.from({ length: ch.length }, function(_, i) {
+      return '\\u' + ch.charCodeAt(i).toString(16).padStart(4, '0');
+    }).join('');
+  });
+}
 function escHtml(t) { return (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
 
 // ══════════════════════════════════════════════
@@ -808,7 +819,19 @@ function _authRetryStart() {
     // Налаштування — першими й обов'язково: вони пишуться цілим
     // документом, і непрочитані стерлися б порожніми при збереженні.
     await startUserSettingsSync();
-    if(same()) _startUnihubSync();
+    if(!same()) return;
+    _startUnihubSync();
+    // Без підтвердженого входу база не віддає нічого, крім оголошень і
+    // списку груп, тож решту підписуємо заново.
+    if(await loadUserRole()) return;
+    listenFiles(); listenMats();
+    _startGlobalMessageListener(); _startIncomingDmListener();
+    _startOnlineWidget();
+    if(canAdmin()) listenAdminData();
+    if(currentChatRoom) {
+      var t = document.getElementById('chat-room-title');
+      openChatRoom(currentChatRoom, t && t.childNodes[0] ? t.childNodes[0].nodeValue : '');
+    }
   }, _AUTH_RETRY_MS[_authRetryCount]);
 }
 
@@ -2626,6 +2649,16 @@ function _zoomPib(text, last) {
   return last ? found[found.length - 1] : found[0];
 }
 
+// Спільні посилання пише будь-який студент, тож адресу перевіряємо за
+// самим сайтом, а не за словом «zoom.us» десь усередині: інакше під
+// кнопкою «Zoom» могла б опинитися підробна сторінка входу.
+function _isMeetUrl(url) {
+  try {
+    var u = new URL(String(url));
+    return /^https?:$/.test(u.protocol) && !u.username &&
+      /(^|\.)(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com)$/i.test(u.hostname);
+  } catch(e) { return false; }
+}
 var _ZOOM_HOST = /zoom\.us\/j\/|meet\.google\.com\/|teams\.microsoft\.com\//i;
 
 // Посилання трапляється і тегом, і «голим» текстом: Moodle не завжди
@@ -2825,7 +2858,7 @@ function _zoomMerge(list) {
   _zoomLinks.concat(list || []).forEach(function(z){
     // Запис без викладача теж потрібен: у багатьох врізках імені немає
     // взагалі, і тоді пара знаходиться за предметом або шифром групи.
-    if(!z || !z.url) return;
+    if(!z || !_isMeetUrl(z.url)) return;
     seen[_zoomKey(z)] = z;
   });
   _zoomLinks = Object.keys(seen).map(function(k){ return seen[k]; });
@@ -3838,7 +3871,7 @@ function _unihubOfficialZoom(lesson) {
     // Кнопка «Підключитись» в UniHub — це просто поле, яке заповнює
     // викладач, і там трапляється що завгодно (в одного — профіль у
     // Google Scholar). Посиланням на пару вважаємо тільки конференцію.
-    if(!x.url || !_ZOOM_HOST.test(x.url)) return false;
+    if(!x.url || !_ZOOM_HOST.test(x.url) || !_isMeetUrl(x.url)) return false;
     if(_zoomNorm(x.teacher) !== tk || _zoomNorm(x.subject) !== sk) return false;
     return !x.kind || !lesson.kind || _zoomNorm(x.kind) === _zoomNorm(lesson.kind);
   });
@@ -5210,7 +5243,7 @@ function renderCoursesSettings() {
           '<div class="hidden-course-name">' + escHtml(name) + '</div>' +
           '<div class="hidden-course-meta">' + escHtml(meta) + '</div>' +
         '</div>' +
-        '<button class="btn" type="button" onclick="restoreCourse(\'' + escHtml(String(cid)) + '\')">Повернути</button>' +
+        '<button class="btn" type="button" onclick="restoreCourse(\'' + escJs(String(cid)) + '\')">Повернути</button>' +
       '</div>';
     }).join('');
   }
@@ -5939,10 +5972,10 @@ function _renderCalNotesList(ds) {
     notes.map(n => {
       const timeLabel = n.time ? n.time : '—';
       const preview = n.text.length > 60 ? n.text.slice(0,60)+'…' : n.text;
-      return '<div class="cal-note-item" onclick="editCalNote(\''+escHtml(ds)+'\',\''+escHtml(n.id)+'\',event)">' +
+      return '<div class="cal-note-item" onclick="editCalNote(\''+escJs(ds)+'\',\''+escJs(n.id)+'\',event)">' +
         '<div class="cal-note-item-time">'+escHtml(timeLabel)+'</div>' +
         '<div class="cal-note-item-text">'+escHtml(preview)+'</div>' +
-        '<button class="cal-note-item-del" onclick="event.stopPropagation();_deleteCalNoteById(\''+escHtml(ds)+'\',\''+escHtml(n.id)+'\')" title="Видалити">🗑</button>' +
+        '<button class="cal-note-item-del" onclick="event.stopPropagation();_deleteCalNoteById(\''+escJs(ds)+'\',\''+escJs(n.id)+'\')" title="Видалити">🗑</button>' +
         '</div>';
     }).join('');
 }
@@ -6127,8 +6160,8 @@ function _buildNoteRows(noteRows, today, now) {
         ? 'background:var(--warning);box-shadow:0 0 5px rgba(240,160,48,.4);'
         : 'background:var(--success);';
     const timeColor = isPast ? 'var(--text2)' : isUrgent ? 'var(--accent2)' : isWarn ? 'var(--warning)' : isToday ? 'var(--accent)' : 'var(--text2)';
-    const timeEl = note.time ? `<div class="dl-date" style="color:${timeColor};font-weight:700;font-size:11px;">${note.time}</div>` : '';
-    return `<div class="dl-item" onclick="openCalNoteModal('${escHtml(ds)}',event,'${escHtml(note.id)}')" style="${isPast?'opacity:.5':''}">
+    const timeEl = note.time ? `<div class="dl-date" style="color:${timeColor};font-weight:700;font-size:11px;">${escHtml(note.time)}</div>` : '';
+    return `<div class="dl-item" onclick="openCalNoteModal('${escJs(ds)}',event,'${escJs(note.id)}')" style="${isPast?'opacity:.5':''}">
       <div class="dl-dot" style="${dotStyle}flex-shrink:0;"></div>
       <div class="dl-info">
         <div class="dl-name">✏️ ${escHtml(preview)}</div>
@@ -6678,7 +6711,7 @@ function renderRatingCalc(){
   }
   var segBtn=function(sid,type,label,activeColor){
     var active=_grExamType(_grFind(sid))===type;
-    return '<button onclick="grSetExamType(\''+escHtml(sid)+'\',\''+type+'\')" style="flex:1;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;border:none;border-right:1px solid rgba(255,255,255,.08);background:'+(active?activeColor:'transparent')+';color:'+(active?(type==='exam'?'#07070f':'#fff'):'var(--text2)')+';">'+label+'</button>';
+    return '<button onclick="grSetExamType(\''+escJs(sid)+'\',\''+type+'\')" style="flex:1;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;border:none;border-right:1px solid rgba(255,255,255,.08);background:'+(active?activeColor:'transparent')+';color:'+(active?(type==='exam'?'#07070f':'#fff'):'var(--text2)')+';">'+label+'</button>';
   };
 
   // Курсові з UniHub — у своєму блоці, поруч із вписаними вручну, а не
@@ -6724,7 +6757,7 @@ function renderRatingCalc(){
         '<div style="flex:1;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escHtml(it.name)+'</div>'+
         '<div style="font-size:13px;font-weight:800;color:'+_grColor(it.grade,100)+';">'+it.grade+'</div>'+
         '<div style="font-size:10.5px;color:var(--text2);width:56px;">'+(it.type==='exam'?'екзамен':'залік')+'</div>'+
-        '<button onclick="grDeleteExtraItem(\''+escHtml(it.id)+'\')" style="background:none;border:none;color:var(--accent2);font-size:14px;cursor:pointer;padding:2px 4px;">🗑</button>'+
+        '<button onclick="grDeleteExtraItem(\''+escJs(it.id)+'\')" style="background:none;border:none;color:var(--accent2);font-size:14px;cursor:pointer;padding:2px 4px;">🗑</button>'+
       '</div>';
     }).join('') : '')+
     '<div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">'+
@@ -6960,7 +6993,7 @@ function renderGradesTable(){
         var ri=all.indexOf(item);
         var isFirst=(ri===0), isLast=(ri===all.length-1);
         html+='<tr class="gr-tr" data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'">'+
-          '<td class="gr-td gr-drag-handle" style="color:var(--text2);font-size:11px;cursor:ns-resize;touch-action:none;" onmousedown="_grPointerStart(event,\''+escHtml(subj.id)+'\','+ri+')" ontouchstart="_grPointerStart(event,\''+escHtml(subj.id)+'\','+ri+')">'+
+          '<td class="gr-td gr-drag-handle" style="color:var(--text2);font-size:11px;cursor:ns-resize;touch-action:none;" onmousedown="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')" ontouchstart="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')">'+
           '<span style="opacity:.3;font-size:10px;margin-right:3px;">⠿</span>'+(idx===0?'📋 Поточна':'')+'</td>'+
           '<td class="gr-td" style="color:var(--text);" title="'+escHtml(item.name)+'">'+
           escHtml(item.name)+
@@ -7001,7 +7034,7 @@ function renderGradesTable(){
         var ri=all.indexOf(item);
         var isFirst=(ri===0), isLast=(ri===all.length-1);
         html+='<tr class="gr-tr" data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" style="background:rgba(var(--ac-rgb),.04);">'+
-          '<td class="gr-td gr-drag-handle" style="color:var(--accent);font-size:11px;font-weight:600;cursor:ns-resize;touch-action:none;" onmousedown="_grPointerStart(event,\''+escHtml(subj.id)+'\','+ri+')" ontouchstart="_grPointerStart(event,\''+escHtml(subj.id)+'\','+ri+')">'+
+          '<td class="gr-td gr-drag-handle" style="color:var(--accent);font-size:11px;font-weight:600;cursor:ns-resize;touch-action:none;" onmousedown="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')" ontouchstart="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')">'+
           '<span style="opacity:.3;font-size:10px;margin-right:3px;">⠿</span>'+(idx===0?'📝 Модульний':'')+'</td>'+
           '<td class="gr-td" style="color:var(--text);" title="'+escHtml(item.name)+'">'+
           escHtml(item.name)+
@@ -7397,7 +7430,7 @@ async function uploadFile(file) {
       await addDoc(collection(window._db,'files'),{
         groupId:group.id, groupName:group.name,
         name:file.name, size:file.size,
-        uploader:userData.fullname||'Студент',
+        uploader:userData.fullname||'Студент', uid:String(userData.userid),
         createdAt:Date.now(), dataUrl:e.target.result
       });
       logAdminAction('upload_file', file.name);
@@ -7419,11 +7452,15 @@ function renderFiles(files) {
       '<div class="file-meta">'+escHtml(f.uploader||'?')+' • '+new Date(f.createdAt).toLocaleDateString('uk-UA')+' • '+escHtml(sz)+'</div></div>'+
       '<div class="file-actions">'+
         (f.dataUrl?'<button class="btn a" onclick="dlFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">⬇</button>':'')+
-        '<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">🗑</button>'+
+        (_canRemove(f)?'<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">🗑</button>':'')+
       '</div></div>';
   }).join('')+'</div>';
 }
 async function dlFile(id) { const f=cachedFiles.find(x=>x.id===id); if(!f||!f.dataUrl)return; const a=document.createElement('a');a.href=f.dataUrl;a.download=f.name;a.click(); }
+// Видаляє той, хто додав, або модератор — так само перевіряє й база.
+function _canRemove(x) {
+  return canMod() || (!!x.uid && String(x.uid) === String(userData.userid));
+}
 async function rmFile(id) {
   if(!confirm('Видалити файл?'))return;
   try {
@@ -7473,7 +7510,7 @@ function renderMats(list,q='') {
     '<div class="file-meta">'+escHtml(m.subject||'')+(m.desc?' • '+escHtml(m.desc):'')+'</div></div>'+
     '<div class="file-actions">'+
       (m.desc&&/^https?:\/\//i.test(m.desc)?'<a href="'+escHtml(m.desc)+'" target="_blank" rel="noopener noreferrer"><button class="btn a">🔗</button></a>':'')+
-      '<button class="btn d" onclick="rmMat(this.dataset.id)" data-id="'+escHtml(m.id)+'">🗑</button>'+
+      (_canRemove(m)?'<button class="btn d" onclick="rmMat(this.dataset.id)" data-id="'+escHtml(m.id)+'">🗑</button>':'')+
     '</div></div>'
   ).join('')+'</div>';
 }
@@ -7519,7 +7556,7 @@ async function addMat() {
   if(!group || !group.id){ alert('Спочатку потрібно увійти у групу.'); return; }
   const {collection,addDoc}=window._fb;
   try {
-    await addDoc(collection(window._db,'materials'),{groupId:group.id,groupName:group.name,name,subject,desc,uploader:userData.fullname||'?',createdAt:Date.now()});
+    await addDoc(collection(window._db,'materials'),{groupId:group.id,groupName:group.name,name,subject,desc,uploader:userData.fullname||'?',uid:String(userData.userid),createdAt:Date.now()});
   } catch(e) {
     // Раніше помилка тут нікуди не йшла: вікно не закривалося, поля не
     // очищалися, і людина просто натискала "Створити" без жодної реакції.
@@ -7722,7 +7759,7 @@ function openChatRoom(roomId, label) {
   const {collection,query,where,onSnapshot,limit}=window._fb;
   const q=query(collection(window._db,'messages'),where('room','==',roomId),limit(50));
   chatUnsub=onSnapshot(q,snap=>{
-    const msgs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ts||0)-(b.ts||0));
+    const msgs=snap.docs.map(d=>_cleanMsg(d.id,d.data())).sort((a,b)=>a.ts-b.ts);
     renderMessages(msgs);
   }, err=>{ document.getElementById('chat-msgs').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Помилка завантаження чату</p></div>'; });
 }
@@ -7762,7 +7799,7 @@ function _showMentionPopup(query) {
     wrap.appendChild(popup);
   }
   popup.innerHTML = members.map(n =>
-    `<div class="mention-item" onclick="_insertMention('${escHtml(n)}')">
+    `<div class="mention-item" onclick="_insertMention('${escJs(n)}')">
       <div class="mav">${escHtml(n[0].toUpperCase())}</div>
       ${escHtml(n)}
     </div>`
@@ -7787,6 +7824,30 @@ function _insertMention(name) {
 
 const REACTION_EMOJIS = ['👍','❤️','😂','🔥','👏','😮','😢','🎉'];
 
+// Повідомлення в базу пише будь-хто зі студентів, і не обов'язково цим
+// сайтом, тож форму перевіряємо на вході: рядки — рядками, час — числом,
+// реакції — лише з нашого набору, файл — лише вкладений у саме
+// повідомлення. Інакше одне криве повідомлення ламало б чат усім.
+function _cleanMsg(id, d) {
+  d = d || {};
+  var str = function(v, n) { return typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : ''; };
+  var out = {
+    id: String(id), room: str(d.room, 200), uid: str(d.uid, 60), toUid: str(d.toUid, 60),
+    author: str(d.author, 120), text: str(d.text, 20000), ts: Number(d.ts) || 0, edited: !!d.edited, reactions: {}
+  };
+  if(d.reactions && typeof d.reactions === 'object') Object.keys(d.reactions).slice(0, 500).forEach(function(u) {
+    if(REACTION_EMOJIS.indexOf(d.reactions[u]) !== -1) out.reactions[u] = d.reactions[u];
+  });
+  if(d.replyTo && typeof d.replyTo === 'object') {
+    out.replyTo = { id: str(d.replyTo.id, 100), author: str(d.replyTo.author, 120), text: str(d.replyTo.text, 200) };
+    if(d.replyTo.uid != null) out.replyTo.uid = str(d.replyTo.uid, 60);
+  }
+  if(d.file && typeof d.file === 'object' && /^data:/i.test(str(d.file.data, 20))) {
+    out.file = { name: str(d.file.name, 200), type: str(d.file.type, 100), data: String(d.file.data) };
+  }
+  return out;
+}
+
 function _renderReactions(m) {
   var reactions=m.reactions||{};
   var myUid=String(userData.userid);
@@ -7799,7 +7860,7 @@ function _renderReactions(m) {
   var mid=escHtml(m.id||'');
   Object.entries(grouped).forEach(function(p){
     var em=p[0], uids=p[1], mine=uids.includes(myUid);
-    html+='<button class="reaction-btn'+(mine?' mine':'')+'" data-mid="'+mid+'" data-em="'+escHtml(em)+'" onclick="toggleReaction(this.dataset.mid,this.dataset.em)" title="'+uids.length+' осіб">'+em+'<span class="rcnt">'+uids.length+'</span></button>';
+    html+='<button class="reaction-btn'+(mine?' mine':'')+'" data-mid="'+mid+'" data-em="'+escHtml(em)+'" onclick="toggleReaction(this.dataset.mid,this.dataset.em)" title="'+uids.length+' осіб">'+escHtml(em)+'<span class="rcnt">'+uids.length+'</span></button>';
   });
   html+='</div>';
   return html;
@@ -8106,13 +8167,13 @@ function renderMessages(msgs) {
     const showTime = !nextSameMinute;
     const fileHtml = m.file
       ? (m.file.type&&m.file.type.startsWith('image/')
-          ? '<br><img src="'+escHtml(m.file.data)+'" style="max-width:220px;max-height:220px;border-radius:10px;display:block;margin-top:6px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.3);transition:transform .15s;" onclick="openLightbox(this.src,\''+escHtml(m.file.name||'photo')+'\')" onmouseover="this.style.transform=\'scale(1.02)\'" onmouseout="this.style.transform=\'scale(1)\'">'
+          ? '<br><img src="'+escHtml(m.file.data)+'" style="max-width:220px;max-height:220px;border-radius:10px;display:block;margin-top:6px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.3);transition:transform .15s;" onclick="openLightbox(this.src,\''+escJs(m.file.name||'photo')+'\')" onmouseover="this.style.transform=\'scale(1.02)\'" onmouseout="this.style.transform=\'scale(1)\'">'
           : '<br><a href="'+escHtml(m.file.data)+'" download="'+escHtml(m.file.name||'file')+'" style="display:inline-flex;align-items:center;gap:5px;padding:5px 9px;background:rgba(255,255,255,.07);border-radius:7px;font-size:11px;color:var(--text);text-decoration:none;margin-top:4px;">\u{1F4C4} '+escHtml(m.file.name||'Файл')+'</a>')
       : '';
     const msgText = m.text ? _highlightMentions(escHtml(m.text), userData.fullname, userData.nickname) : '';
-    const replyHtml = m.replyTo ? '<div class="msg-reply" onclick="event.stopPropagation();_scrollToMsg(\''+escHtml(m.replyTo.id||'')+'\')"><b>'+escHtml(m.replyTo.author||'')+'</b> '+escHtml((m.replyTo.text||'').slice(0,60))+'</div>' : '';
+    const replyHtml = m.replyTo ? '<div class="msg-reply" onclick="event.stopPropagation();_scrollToMsg(\''+escJs(m.replyTo.id||'')+'\')"><b>'+escHtml(m.replyTo.author||'')+'</b> '+escHtml((m.replyTo.text||'').slice(0,60))+'</div>' : '';
     const editedMark = m.edited ? ' <span class="msg-edited-mark" style="font-size:9px;opacity:.5;font-style:italic">(ред.)</span>' : '';
-    const pinBtn = (canMod()&&m.id) ? '<button class="msg-del" onclick="pinMessage(\''+escHtml(m.id)+'\',\''+escHtml((m.text||'').slice(0,80)).replace(/'/g,'')+'\'  ,\''+escHtml(m.author||'')+'\');" style="background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.25);color:var(--accent);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0" title="Закріпити">📌</button>' : '';
+    const pinBtn = (canMod()&&m.id) ? '<button class="msg-del" onclick="pinMessage(\''+escJs(m.id)+'\',\''+escJs((m.text||'').slice(0,80))+'\'  ,\''+escJs(m.author||'')+'\');" style="background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.25);color:var(--accent);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0" title="Закріпити">📌</button>' : '';
     const delBtn = (canDel&&m.id) ? '<button class="msg-del" data-id="'+escHtml(m.id)+'" onclick="delMsg(this.dataset.id)" style="background:rgba(224,80,80,.15);border:1px solid rgba(224,80,80,.3);color:var(--accent2);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0">🗑</button>' : '';
     var _mid=escHtml(m.id||'');
     var _lpA=_mid?' data-lp="'+_mid+'"':'';
@@ -8125,7 +8186,7 @@ function renderMessages(msgs) {
       (!isMe&&isGroupStart?'<div class="msg-author">'+escHtml(m.author)+'</div>':'')+
       '<div style="display:flex;align-items:flex-end;gap:4px;'+(isMe?'flex-direction:row-reverse':'')+'">' +
         '<div class="msg-bubble">'+replyHtml+msgText+editedMark+fileHtml+'</div>'+
-        '<button class="msg-touch-menu" onclick="_openMsgMenuFromButton(this,\''+_mid+'\');event.stopPropagation();" title="Дії">⋯</button>'+
+        '<button class="msg-touch-menu" onclick="_openMsgMenuFromButton(this,\''+escJs(m.id||'')+'\');event.stopPropagation();" title="Дії">⋯</button>'+
         pinBtn+delBtn+
       '</div>'+
       _renderReactions(m)+
@@ -8354,7 +8415,7 @@ function _startGlobalMessageListener() {
   var {collection, query, where, orderBy, limit, onSnapshot} = window._fb;
   var q = query(collection(window._db,'messages'), where('room','in',ids), orderBy('ts','desc'), limit(20));
   _globalMsgUnsub = onSnapshot(q, function(snap){
-    snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); }).forEach(function(m){
+    snap.docs.map(function(d){ return _cleanMsg(d.id, d.data()); }).forEach(function(m){
       _maybePing(m, String(m.room||'').indexOf('dm-')===0);
     });
   }, function(err){ _reportListenerFailure('фонові згадки в чатах', err); });
@@ -8371,7 +8432,7 @@ function _startIncomingDmListener() {
   var {collection, query, where, orderBy, limit, onSnapshot} = window._fb;
   var q = query(collection(window._db,'messages'), where('toUid','==',String(userData.userid)), orderBy('ts','desc'), limit(20));
   _incomingDmUnsub = onSnapshot(q, function(snap){
-    var msgs = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+    var msgs = snap.docs.map(function(d){ return _cleanMsg(d.id, d.data()); });
     msgs.forEach(function(m){
       if(_incomingDmProcessedIds[m.id]) return;
       _incomingDmProcessedIds[m.id] = 1;
@@ -8970,7 +9031,7 @@ function _showAnnouncementBanner(text, publishedAt) {
     banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9000;background:rgba(240,192,64,.95);color:#0a0a0f;font-size:12px;font-weight:600;padding:calc(env(safe-area-inset-top, 0px) + 7px) 14px 7px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;';
     document.body.prepend(banner);
   }
-  banner.innerHTML = '📢 ' + escHtml(text) + ' <button onclick="_dismissAnnouncementBanner(' + publishedAt + ')" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;margin-left:4px;">✕</button>';
+  banner.innerHTML = '📢 ' + escHtml(text) + ' <button onclick="_dismissAnnouncementBanner(' + (Number(publishedAt) || 0) + ')" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;margin-left:4px;">✕</button>';
 }
 function _hideAnnouncementBanner() {
   const banner = document.getElementById('announcement-banner');
@@ -9455,8 +9516,8 @@ function openCalDayPopup(dateStr) {
     const row=document.createElement('div');
     row.className='cal-popup-row cal-popup-note';
     row.innerHTML='<span class="cal-dot cal-dot-note" style="flex-shrink:0"></span>'
-      +'<span class="cal-popup-row-text">'+(un.time?'<b>'+un.time+'</b> ':'')+escHtml(un.text)+'</span>'
-      +'<button onclick="_closeCalPopup();openCalNoteModal(\''+dateStr+'\',{stopPropagation:function(){}},\''+un.id+'\')" class="cal-popup-edit">\u270f\ufe0f</button>';
+      +'<span class="cal-popup-row-text">'+(un.time?'<b>'+escHtml(un.time)+'</b> ':'')+escHtml(un.text)+'</span>'
+      +'<button onclick="_closeCalPopup();openCalNoteModal(\''+dateStr+'\',{stopPropagation:function(){}},\''+escJs(un.id)+'\')" class="cal-popup-edit">\u270f\ufe0f</button>';
     popup.appendChild(row);
   });
 
@@ -9690,6 +9751,8 @@ function _loadPdfJs(){
     _pdfJsLoading = true;
     var s = document.createElement('script');
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.integrity = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+    s.crossOrigin = 'anonymous';
     s.onload = function(){
       _pdfJsLoaded = true;
       _pdfJsLoading = false;
@@ -9718,6 +9781,8 @@ function _loadMammoth(){
     _mammothLoading = true;
     var s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
+    s.integrity = 'sha384-/cXAMbzovUIKbBERjPmR3SnPTh8siWr5lsvFYj1Uq4XP0yaJUZJmsh0YXyGv5P0y';
+    s.crossOrigin = 'anonymous';
     s.onload = function(){
       _mammothLoaded = true;
       _mammothLoading = false;
@@ -10151,11 +10216,11 @@ function renderMarkdown(text){
   t='<p style="margin:0;">'+t+'</p>';
   t=t.replace(/%%MATH_BLOCK_(\d+)%%/g,(_,i)=>{
     try{return'<div style="overflow-x:auto;margin:10px 0;padding:8px 0;text-align:center;">'+window.katex.renderToString(mathBlocks[i].tex,{displayMode:true,throwOnError:false})+'</div>';}
-    catch(e){return'<code>'+mathBlocks[i].tex+'</code>';}
+    catch(e){return'<code>'+escHtml(mathBlocks[i].tex)+'</code>';}
   });
   t=t.replace(/%%MATH_INLINE_(\d+)%%/g,(_,i)=>{
     try{return window.katex.renderToString(mathBlocks[i].tex,{displayMode:false,throwOnError:false});}
-    catch(e){return'<code>'+mathBlocks[i].tex+'</code>';}
+    catch(e){return'<code>'+escHtml(mathBlocks[i].tex)+'</code>';}
   });
   return t;
 }
@@ -10302,7 +10367,7 @@ function renderFilesWithSearch(files,query=''){
     return'<div class="file-item">'+
       (isImg&&f.dataUrl?'<img src="'+escHtml(f.dataUrl)+'" style="width:32px;height:32px;object-fit:cover;border-radius:7px;flex-shrink:0;cursor:pointer;" onclick="previewFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">':'<div class="file-ext '+ec+'">'+escHtml(ext.toUpperCase())+'</div>')+
       '<div class="file-info"><div class="file-name">'+escHtml(f.name)+'</div><div class="file-meta">'+escHtml(f.uploader||'?')+' • '+new Date(f.createdAt).toLocaleDateString('uk-UA')+' • '+escHtml(sz)+'</div></div>'+
-      '<div class="file-actions">'+previewBtn+(f.dataUrl?'<button class="btn a" onclick="dlFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">⬇</button>':'')+'<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">🗑</button></div>'+
+      '<div class="file-actions">'+previewBtn+(f.dataUrl?'<button class="btn a" onclick="dlFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">⬇</button>':'')+(_canRemove(f)?'<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">🗑</button>':'')+'</div>'+
       '</div>';
   }).join('')+'</div>';
 }
@@ -10748,7 +10813,7 @@ function renderWidgetToday() {
     var t=new Date(d.due*1000).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
     var diff=d.due-now;
     var color=diff<urgH*3600?'var(--accent2)':'var(--warning)';
-    var onclick=d.url&&d.url!=='#'?"openSafeUrl('"+escHtml(d.url)+"')":"go('deadlines')";
+    var onclick=d.url&&d.url!=='#'?"openSafeUrl('"+escJs(d.url)+"')":"go('deadlines')";
     return '<div class="widget-item" onclick="'+onclick+'" title="'+escHtml(d.name)+'"><span class="widget-item-dot" style="background:'+color+'"></span><span class="widget-item-name">'+escHtml(d.name)+'</span><span class="widget-item-meta">'+t+'</span></div>';
   }).join('');
 }
@@ -10774,7 +10839,7 @@ function renderWidgetWeek() {
     var diff=d.due-now;
     var color=diff<urgH*3600?'var(--accent2)':diff<warnD*86400?'var(--warning)':'var(--success)';
     var label=diff<172800?'Завтра':new Date(d.due*1000).toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
-    var onclick=d.url&&d.url!=='#'?"openSafeUrl('"+escHtml(d.url)+"')":"go('deadlines')";
+    var onclick=d.url&&d.url!=='#'?"openSafeUrl('"+escJs(d.url)+"')":"go('deadlines')";
     return '<div class="widget-item" onclick="'+onclick+'" title="'+escHtml(d.name)+'"><span class="widget-item-dot" style="background:'+color+'"></span><span class="widget-item-name">'+escHtml(d.name)+'</span><span class="widget-item-meta">'+label+'</span></div>';
   }).join('');
 }
@@ -10785,7 +10850,7 @@ function renderWidgetNotes() {
   if(!recent.length) { el.innerHTML='<div class="widget-empty">✍️ Нотаток ще немає</div>'; return; }
   el.innerHTML = recent.map(n => {
     const d = new Date(n.updatedAt||n.createdAt||0).toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
-    return `<div class="widget-item" onclick="go('notes');setTimeout(()=>openNote('${escHtml(n.id)}'),250)" title="${escHtml(n.title||'Без назви')}">
+    return `<div class="widget-item" onclick="go('notes');setTimeout(()=>openNote('${escJs(n.id)}'),250)" title="${escHtml(n.title||'Без назви')}">
       <span class="widget-item-dot" style="background:var(--accent)"></span>
       <span class="widget-item-name">${escHtml(n.title||'Без назви')}</span>
       <span class="widget-item-meta">${d}</span>
@@ -10972,7 +11037,7 @@ renderDl = function(list, el) {
 
     const hasUrl = d.url && d.url !== '#';
     const rowOnclick = d._calNote
-      ? ' onclick="openCalNoteModal(\''+escHtml(d._calNoteDate)+'\',event,\''+escHtml(d._calNoteId || '')+'\')"'
+      ? ' onclick="openCalNoteModal(\''+escJs(d._calNoteDate)+'\',event,\''+escJs(d._calNoteId || '')+'\')"'
       : (hasUrl ? ' onclick="openSafeUrl(this.dataset.url)" data-url="'+escHtml(d.url)+'"' : '');
     const priority = _getDeadlinePriority(sid);
     const isFocused = _isDeadlineFocused(sid);
@@ -11314,7 +11379,7 @@ function renderNoDlList() {
         '<div style="font-size:11px;color:var(--text2);margin-top:2px;">'+escHtml(d.course)+'</div>'+
         '<div style="margin-top:5px;">'+badge+'</div>'+
       '</div>'+
-      '<button onclick="event.stopPropagation();closeNoDlModal();openDlEditModal(\''+escHtml(sid)+'\');" title="Встановити дедлайн" style="flex-shrink:0;background:var(--accent);border:none;border-radius:8px;padding:8px 12px;color:#0a0a0f;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">✏️ Дедлайн</button>'+
+      '<button onclick="event.stopPropagation();closeNoDlModal();openDlEditModal(\''+escJs(sid)+'\');" title="Встановити дедлайн" style="flex-shrink:0;background:var(--accent);border:none;border-radius:8px;padding:8px 12px;color:#0a0a0f;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">✏️ Дедлайн</button>'+
     '</div>';
   }).join('');
 }

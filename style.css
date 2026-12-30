@@ -3657,3 +3657,24 @@ body.mq-lock { overflow:hidden; }
 .rc-work-grade { font-size:15px; font-weight:800; flex-shrink:0; }
 .rc-work .btn { flex-shrink:0; font-size:12px; padding:7px 10px; }
 .rc-work.off b { opacity:.55; }
+
+/* Assistant answers */
+#page-assistant .page-header { position:relative; padding-right:120px; }
+.ai-new { position:absolute; right:0; top:4px; }
+.ai-bubble .md-h { font-weight:700; margin:12px 0 5px; line-height:1.35; }
+.ai-bubble .md-h:first-child { margin-top:0; }
+.ai-bubble .md-h1 { font-size:17px; } .ai-bubble .md-h2 { font-size:16px; } .ai-bubble .md-h3 { font-size:14.5px; color:var(--accent); }
+.ai-bubble .md-li { display:flex; gap:8px; margin:4px 0; }
+.ai-bubble .md-li > span { flex-shrink:0; color:var(--text2); min-width:14px; }
+.ai-bubble .md-li > div { min-width:0; }
+.ai-bubble .md-table, .ai-bubble .md-math { overflow-x:auto; margin:10px 0; }
+.ai-bubble .md-math { text-align:center; padding:4px 0; }
+.ai-bubble table { border-collapse:collapse; font-size:13px; }
+.ai-bubble th, .ai-bubble td { border:1px solid var(--border); padding:6px 10px; text-align:left; vertical-align:top; }
+.ai-bubble th { background:var(--bg3); font-weight:700; }
+.ai-bubble .md-code { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; overflow-x:auto; margin:8px 0; font:12px/1.5 'JetBrains Mono',monospace; white-space:pre; }
+.ai-bubble .md-lang { font-size:10px; color:var(--text2); margin-bottom:6px; }
+.ai-bubble .md-in { background:var(--bg3); border:1px solid var(--border); border-radius:4px; padding:1px 6px; font:12px 'JetBrains Mono',monospace; }
+.ai-bubble .md-q { border-left:3px solid var(--border); padding-left:10px; margin:4px 0; color:var(--text2); }
+.ai-bubble .md-hr { border:none; border-top:1px solid var(--border); margin:12px 0; }
+.ai-bubble a { color:var(--accent); overflow-wrap:anywhere; }

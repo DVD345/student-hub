@@ -5,10 +5,14 @@
 
 const PROJECT = 'student-hub-ukrdust';
 const ORIGINS = ['https://dvd345.github.io', 'http://localhost:8842'];
-const MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'groq/compound-mini'];
+// Живі моделі: https://console.groq.com/docs/models. Перелік має збігатися
+// з AI_TEXT, AI_WEB і AI_PHOTO в app.js.
+const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+const PHOTO_MODELS = ['qwen/qwen3.8-27b'];
 const MAX_TOKENS = 4000;     // відповідь
-const MAX_CHARS = 200000;    // увесь запит разом з документом та історією
-const PER_MINUTE = 30;       // запитів на студента (одне питання — від 1 до 4)
+const MAX_CHARS = 60000;     // увесь текст запиту
+const MAX_PHOTO = 1500000;   // одне фото в base64, приблизно 1 МБ
+const PER_MINUTE = 30;       // запитів на студента (одне питання — від 1 до 5)
 
 const KEYS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 let keys = {}, keysAt = 0;
@@ -76,22 +80,51 @@ function checkRate(uid) {
 // До Groq іде лише те, що справді шле сайт, — решту полів відкидаємо.
 function cleanBody(raw) {
   const wrong = (m) => new Refuse(400, 'bad_request', m);
-  if (raw.length > MAX_CHARS) throw new Refuse(413, 'too_large', 'Запит завеликий. Скороти документ або почни новий чат.');
+  const big = () => new Refuse(413, 'too_large', 'Запит завеликий. Скороти текст або почни новий чат.');
+  if (raw.length > MAX_CHARS * 2 + MAX_PHOTO) throw big();
   let b;
   try { b = JSON.parse(raw); } catch { throw wrong('Некоректний запит.'); }
   if (!b || !MODELS.includes(b.model)) throw wrong('Ця модель не дозволена.');
   if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > 40) throw wrong('Некоректні повідомлення.');
+
+  let chars = 0, photos = 0;
+  const text = (s) => {
+    if (typeof s !== 'string') throw wrong('Некоректні повідомлення.');
+    chars += s.length;
+    return s;
+  };
+  const part = (p) => {
+    if (p && p.type === 'text') return { type: 'text', text: text(p.text) };
+    // Лише саме фото: за чужою адресою Groq нехай не ходить.
+    const url = p && p.type === 'image_url' && p.image_url && p.image_url.url;
+    if (typeof url !== 'string' || !PHOTO_MODELS.includes(b.model) || ++photos > 1) throw wrong('Некоректне фото.');
+    if (url.length > MAX_PHOTO) throw big();
+    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(url)) throw wrong('Некоректне фото.');
+    return { type: 'image_url', image_url: { url } };
+  };
   const messages = b.messages.map((m) => {
-    if (!m || !['system', 'user', 'assistant'].includes(m.role) || typeof m.content !== 'string') throw wrong('Некоректні повідомлення.');
-    return { role: m.role, content: m.content };
+    if (!m || !['system', 'user', 'assistant'].includes(m.role)) throw wrong('Некоректні повідомлення.');
+    if (m.role === 'user' && Array.isArray(m.content)) return { role: 'user', content: m.content.slice(0, 4).map(part) };
+    return { role: m.role, content: text(m.content) };
   });
+  if (chars > MAX_CHARS) throw big();
+
   const temp = Number(b.temperature);
-  return {
+  const out = {
     model: b.model,
     messages,
-    max_tokens: Math.min(Math.max(Math.floor(Number(b.max_tokens)) || 1000, 1), MAX_TOKENS),
-    temperature: temp >= 0 && temp <= 1 ? temp : 0.35
+    max_completion_tokens: Math.min(Math.max(Math.floor(Number(b.max_tokens)) || 1000, 1), MAX_TOKENS),
+    temperature: temp >= 0 && temp <= 1 ? temp : 0.3,
+    reasoning_effort: ['low', 'medium'].includes(b.effort) ? b.effort : 'medium'
   };
+  // Роздуми моделі студентові не потрібні, а вимикаються вони по-різному.
+  if (b.model.startsWith('openai/')) {
+    out.include_reasoning = false;
+    if (b.web === true) { out.tools = [{ type: 'browser_search' }]; out.tool_choice = 'required'; }
+  } else {
+    out.reasoning_format = 'hidden';
+  }
+  return out;
 }
 
 export default {

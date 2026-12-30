@@ -9695,54 +9695,175 @@ var aiDocAttachment=null, aiAttachmentBusy=false;
 var _pdfJsLoaded=false, _pdfJsLoading=false, _pdfJsQueue=[];
 var _mammothLoaded=false, _mammothLoading=false, _mammothQueue=[];
 
-function _aiPlainText(content){
-  if(typeof content === 'string') return content;
-  if(Array.isArray(content)) {
-    return content.filter(function(part){ return part && part.type === 'text'; }).map(function(part){ return part.text || ''; }).join(' ').trim();
+// ── Що асистент знає про студента ────────────────────────────────────
+// Дані беремо лише під питання: про пари — розклад, про бали — оцінки.
+// Так відповідь точніша, коротший запит влазить у ліміт моделі, а
+// особисте не їде до сервісу ШІ без потреби.
+var _AI_L = 'а-яіїєґёa-z';
+function _aiWord(list){ return new RegExp('(^|[^' + _AI_L + '])(' + list + ')', 'i'); }
+var _AI_TOPICS = {
+  schedule:  _aiWord('розклад|расписан|пар[аиуі](?![' + _AI_L + '])|пар(?![' + _AI_L + '])|занятт|занять|заняти|лекці[яїюй]|лекци|аудитор|викладач|преподават|парн|непарн|чисельник|знаменник'),
+  grades:    _aiWord('оцінк|оценк|бал(?![' + _AI_L + '])|бал[иіау](?![' + _AI_L + '])|балів|балл|рейтинг|успішн|ects|модул|стипенд|борг|долг'),
+  deadlines: _aiWord('дедлайн|здати|здава|здач|сдать|сдава|термін|строк|срок|завдан|задани|курсов|лабораторн|лабк|встиг|успе[тв]'),
+  exams:     _aiWord('сесі|сесси|екзамен|экзамен|іспит|залік|зачет|зачёт'),
+  files:     _aiWord('файл|матеріал|материал|нотатк|заметк'),
+  plan:      _aiWord('план|що мені робити|що робити|что делать|з чого почати|с чего начать|сьогодні|сегодня|завтра|післязавтра|послезавтра|тижд|тижн|недел|вихідн|выходн|підготу|подготов')
+};
+function _aiTopics(text){
+  var out = {};
+  Object.keys(_AI_TOPICS).forEach(function(k){ if(_AI_TOPICS[k].test(text)) out[k] = true; });
+  if(out.plan){ out.schedule = out.deadlines = out.exams = true; }
+  return out;
+}
+
+// Тиждень від 28.09.2026 — парний, далі чергуються. Для наступного
+// семестру відлік може бути іншим, тож після січня парність не вгадуємо.
+function _aiMonday(d){
+  var m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  m.setDate(m.getDate() - (m.getDay() + 6) % 7);
+  return m;
+}
+function _aiParity(d){
+  if(d < new Date(2026, 7, 31) || d >= new Date(2027, 1, 1)) return '';
+  var weeks = Math.round((_aiMonday(d) - new Date(2026, 8, 28)) / 604800000);
+  return weeks % 2 === 0 ? 'парний' : 'непарний';
+}
+var _AI_DAYS = ['Неділя','Понеділок','Вівторок','Середа','Четвер','П\'ятниця','Субота'];
+function _aiDate(d){ return d.toLocaleDateString('uk-UA', {weekday:'long', day:'numeric', month:'long'}); }
+
+var _aiSchedule = null;
+async function _aiLoadSchedule(){
+  if(_aiSchedule) return _aiSchedule;
+  try {
+    var r = await fetch('schedule/unihub.json?v=' + (typeof APP_BUILD !== 'undefined' ? APP_BUILD : '1'));
+    if(r.ok) _aiSchedule = await r.json();
+  } catch(e) { console.warn('[ai] schedule not loaded:', e && e.message); }
+  return _aiSchedule;
+}
+function _aiLesson(l){
+  return l.num + ') ' + (l.time || [l.start, l.end].filter(Boolean).join(' - ')) + ' ' + l.subject +
+    (l.kind ? ' (' + String(l.kind).toLowerCase() + ')' : '') + (l.teacher ? ', ' + l.teacher : '') +
+    (l.place ? ', ' + l.place : '') + (l.parity ? ' [' + String(l.parity).toLowerCase() + ' тиждень]' : '');
+}
+async function _aiScheduleText(now){
+  var out = [], name = (group && group.name) || '';
+  var data = await _aiLoadSchedule();
+  var mine = data && data.groups && data.groups[name];
+  var parity = _aiParity(now);
+  if(parity) out.push('Цей тиждень ' + parity + ', наступний ' + (parity === 'парний' ? 'непарний' : 'парний') + '.');
+
+  var w = _unihubData && _unihubData.week;
+  if(w && w.items && w.items.length && +_aiMonday(new Date(w.at || 0)) === +_aiMonday(now)){
+    var by = {};
+    w.items.forEach(function(l){ (by[l.day] = by[l.day] || []).push(_aiLesson(l)); });
+    out.push('Особистий розклад студента з UniHub на цей тиждень (найточніший):\n' +
+      Object.keys(by).map(function(d){ return d + ': ' + by[d].join('; '); }).join('\n'));
   }
-  return '';
+  if(!mine){
+    out.push('Розкладу групи ' + (name || 'студента') + ' на сайті немає.');
+    return out.join('\n');
+  }
+  var onDay = function(d){
+    var p = _aiParity(d);
+    var day = (mine.days || []).filter(function(x){ return String(x.day).replace(/[ʼ’`]/g, '\'') === _AI_DAYS[d.getDay()]; })[0];
+    return ((day && day.lessons) || []).filter(function(l){ var q = String(l.parity || '').toLowerCase(); return !q || !p || q === p; });
+  };
+  [['Сьогодні', 0], ['Завтра', 1], ['Післязавтра', 2]].forEach(function(x){
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + x[1]), l = onDay(d);
+    out.push(x[0] + ', ' + _aiDate(d) + ': ' + (l.length ? l.map(_aiLesson).join('; ') : 'пар немає') + '.');
+  });
+  out.push('Увесь тиждень групи ' + name + ' (' + (data.semester || 'поточний семестр') + '; пара без позначки йде щотижня):\n' +
+    (mine.days || []).map(function(d){ return d.day + ': ' + ((d.lessons || []).map(_aiLesson).join('; ') || 'пар немає'); }).join('\n'));
+  out.push('Це розклад семестру' + (data.builtAt ? ', зібраний ' + new Date(data.builtAt).toLocaleDateString('uk-UA') : '') +
+    '. Під час сесії, канікул і свят пар за ним може не бути.');
+  return out.join('\n');
+}
+function _aiGradesText(){
+  var g = _unihubData && _unihubData.grades;
+  if(g && g.items && g.items.length){
+    var mod = function(n, m){
+      if(!m) return '';
+      var p = [m.current && 'поточна ' + m.current, m.mk && 'МК ' + m.mk, m.total && 'разом ' + m.total, m.ects].filter(Boolean).join(', ');
+      return p ? 'модуль ' + n + ': ' + p : '';
+    };
+    return 'Оцінки з UniHub, оновлено ' + new Date(g.at || 0).toLocaleDateString('uk-UA') +
+      (g.meta && g.meta.average ? ', середній бал ' + g.meta.average : '') + ' (поточна до 60, МК до 40):\n' +
+      g.items.map(function(x){
+        return x.subject + (x.control ? ' [' + x.control + ']' : '') + ' — ' +
+          ([mod(1, x.m1), mod(2, x.m2), x.exam && 'екзамен ' + x.exam, x.final && 'підсумок ' + x.final].filter(Boolean).join('; ') || 'оцінок ще немає');
+      }).join('\n');
+  }
+  var own = (_grSubjects || []).map(function(s){
+    var it = (s.items || []).filter(function(i){ return i.grade !== '' && i.grade != null; });
+    return it.length ? s.name + ': ' + it.map(function(i){ return i.name + ' ' + i.grade + (i.max ? '/' + i.max : ''); }).join(', ') : '';
+  }).filter(Boolean);
+  return own.length ? 'Оцінки, які студент вписав сам:\n' + own.join('\n')
+                    : 'Оцінок на сайті немає. Їх можна підтягнути з UniHub у розділі «Оцінки».';
+}
+function _aiDeadlinesText(now){
+  var left = (allDl || []).filter(function(d){ return d && d.due && !d.submitted && (typeof _dlDeleted === 'undefined' || _dlDeleted.indexOf(String(d.id)) === -1); });
+  var t = now / 1000, line = function(d){ return d.name + (d.course && d.course !== '—' ? ' [' + d.course + ']' : '') + ' — ' + fmtDate(d.due); };
+  var next = left.filter(function(d){ return d.due >= t; }).slice(0, 10), late = left.filter(function(d){ return d.due < t; }).slice(-4);
+  return (next.length ? 'Найближчі дедлайни:\n' + next.map(line).join('\n') : 'Найближчих дедлайнів у Moodle немає.') +
+    (late.length ? '\nТермін минув, позначки про здачу немає:\n' + late.map(line).join('\n') : '');
+}
+function _aiExamsText(now){
+  var ex = _unihubData && _unihubData.exams;
+  if(!ex || !ex.items || !ex.items.length) return 'Розкладу сесії на сайті немає. Його можна підтягнути з UniHub у розділі «Оцінки».';
+  return 'Сесія:\n' + ex.items.slice().sort(function(a, b){ return _unihubParseWhen(a.when) - _unihubParseWhen(b.when); }).map(function(x){
+    return x.when + ' ' + x.subject + (x.type ? ' (' + x.type + ')' : '') + (x.teacher ? ', ' + x.teacher : '') + (x.room ? ', ауд. ' + x.room : '') +
+      (_unihubParseWhen(x.when) < +now ? ' — уже минув' : '');
+  }).join('\n');
+}
+async function _aiSiteContext(topics, now){
+  var out = [];
+  if(topics.schedule) out.push(await _aiScheduleText(now));
+  if(topics.exams) out.push(_aiExamsText(now));
+  if(topics.deadlines) out.push(_aiDeadlinesText(now));
+  if(topics.grades) out.push(_aiGradesText());
+  if(topics.files){
+    var names = function(a, k){ return (a || []).slice(0, 8).map(function(x){ return x[k] || x.name || x.subject; }).filter(Boolean).join(', '); };
+    out.push('Файли групи: ' + (names(cachedFiles, 'name') || 'немає') + '. Матеріали: ' + (names(cachedMats, 'name') || 'немає') +
+      '. Нотатки: ' + (names(typeof notes !== 'undefined' ? notes : [], 'title') || 'немає') + '. Їхнього вмісту ти не бачиш.');
+  }
+  return out.join('\n\n');
 }
 
-function _getAIScheduleContext(){
-  if(!_scheduleState || !_scheduleState.header || !_scheduleState.rows) return '';
-  var selectedGroup = (typeof _getScheduleViewGroup === 'function' ? _getScheduleViewGroup() : '') || '';
-  var caption = _scheduleState.caption || 'Розклад';
-  if(selectedGroup) return caption + ' для групи ' + selectedGroup;
-  return caption;
+// ── Пошук потрібних уривків ──────────────────────────────────────────
+// Українські слова відмінюються, тож порівнюємо основи («сигналів» і
+// «сигнали» — одне), а рідкісне слово важить більше за часте.
+function _aiStems(s){
+  return (String(s || '').toLowerCase().replace(/[ʼ’`]/g, '\'').match(/[a-zа-яіїєґё0-9']+/g) || [])
+    .filter(function(w){ return w.length > 3 && !/^(який|яка|яке|які|якого|якій|коли|чому|треба|потрібно|можна|мені|тобі|цьому|цього|розкажи|поясни|скажи|напиши|будь|ласка|означає|таке|какой|какая|какие|когда|почему|нужно|можно|расскажи|объясни|такое|have|what|that|this|with)$/.test(w); })
+    .map(function(w){ return w.length > 5 ? w.slice(0, Math.max(5, w.length - 3)) : w.slice(0, 4); })
+    .filter(function(w, i, a){ return a.indexOf(w) === i; });
 }
-
-function _buildAIContextParts(){
+function _aiRank(texts, query){
+  var stems = _aiStems(query), low = texts.map(function(t){ return ' ' + String(t).toLowerCase().replace(/[ʼ’`]/g, '\''); });
+  var score = texts.map(function(){ return 0; });
+  stems.forEach(function(w){
+    var re = new RegExp('[^a-zа-яіїєґё0-9\']' + w, 'g');
+    var n = low.map(function(t){ return (t.match(re) || []).length; });
+    var df = n.filter(Boolean).length;
+    if(!df) return;
+    var idf = Math.log(1 + texts.length / df);
+    n.forEach(function(c, i){ if(c) score[i] += idf * (c / (c + 1.2 + 0.2 * low[i].length / 1000)); });
+  });
+  return score;
+}
+// Великий документ у запит не влазить: беремо початок і те, що
+// стосується питання, у порядку, як у документі.
+function _aiDocExcerpt(text, query, budget){
+  if(text.length <= budget) return { text: text, whole: true };
   var parts = [];
-  if(typeof userData !== 'undefined' && userData && userData.fullname) parts.push('Користувач: ' + userData.fullname);
-  if(typeof group !== 'undefined' && group) {
-    if(group.name) parts.push('Група: ' + group.name);
-    if(group.faculty) parts.push('Факультет: ' + group.faculty);
-  }
-  if(typeof _currentPage !== 'undefined' && _currentPage) {
-    var pageLabel = (typeof PAGE_TITLES !== 'undefined' && PAGE_TITLES[_currentPage]) ? PAGE_TITLES[_currentPage] : _currentPage;
-    parts.push('Активний розділ: ' + pageLabel);
-  }
-  if(typeof courses !== 'undefined' && Array.isArray(courses) && courses.length) {
-    parts.push('Курси: ' + courses.slice(0,8).map(function(c){ return c.fullname || c.shortname; }).filter(Boolean).join(', '));
-  }
-  if(typeof allDl !== 'undefined' && Array.isArray(allDl)) {
-    var upcomingDl = allDl.filter(function(d){ return d && !d.past; }).slice(0,6);
-    if(upcomingDl.length) {
-      parts.push('Найближчі дедлайни: ' + upcomingDl.map(function(d){ return (d.name || 'Без назви') + ' (' + fmtDate(d.due) + ')'; }).join(', '));
-    }
-  }
-  if(typeof notes !== 'undefined' && Array.isArray(notes) && notes.length) {
-    parts.push('Останні нотатки: ' + notes.slice(0,4).map(function(n){ return n.title || 'Без назви'; }).join(', '));
-  }
-  if(typeof cachedMats !== 'undefined' && Array.isArray(cachedMats) && cachedMats.length) {
-    parts.push('Матеріали: ' + cachedMats.slice(0,4).map(function(m){ return m.name || m.subject || 'Матеріал'; }).join(', '));
-  }
-  if(typeof cachedFiles !== 'undefined' && Array.isArray(cachedFiles) && cachedFiles.length) {
-    parts.push('Файли групи: ' + cachedFiles.slice(0,4).map(function(f){ return f.name || 'Файл'; }).join(', '));
-  }
-  var scheduleContext = _getAIScheduleContext();
-  if(scheduleContext) parts.push('Розклад: ' + scheduleContext);
-  return parts;
+  for(var i = 0; i < text.length; i += 900) parts.push(text.slice(i, i + 1000));
+  var score = _aiRank(parts, query), any = score.some(function(s){ return s > 0; });
+  var room = Math.max(1, Math.floor(budget / 1010));
+  var order = parts.map(function(_, i){ return i; });
+  if(any) order.sort(function(a, b){ return score[b] - score[a] || a - b; });
+  else order = order.filter(function(i){ return i % Math.ceil(parts.length / room) === 0; });
+  var pick = [0].concat(order.filter(function(i){ return i !== 0; })).slice(0, room).sort(function(a, b){ return a - b; });
+  return { whole: false, text: pick.map(function(i){ return parts[i]; }).join('\n[…]\n') };
 }
 
 function _loadPdfJs(){
@@ -9803,31 +9924,32 @@ function _loadMammoth(){
   });
 }
 
+var AI_DOC_MAX = 200000;
 async function _extractPdfText(file){
   await _loadPdfJs();
   var data = await file.arrayBuffer();
   var pdf = await window.pdfjsLib.getDocument({ data: data }).promise;
-  var textParts = [];
-  var pages = Math.min(pdf.numPages || 0, 20);
+  var textParts = [], size = 0;
+  var pages = Math.min(pdf.numPages || 0, 150);
   for(var pageNum=1; pageNum<=pages; pageNum++){
     var page = await pdf.getPage(pageNum);
     var content = await page.getTextContent();
     var pageText = (content.items || []).map(function(item){ return item && item.str ? item.str : ''; }).join(' ').replace(/\s+/g,' ').trim();
-    if(pageText) textParts.push('[Сторінка ' + pageNum + '] ' + pageText);
-    if(textParts.join('\n').length > 18000) break;
+    if(pageText){ textParts.push('[Сторінка ' + pageNum + '] ' + pageText); size += pageText.length; }
+    if(size > AI_DOC_MAX) break;
   }
-  return textParts.join('\n').slice(0, 18000);
+  return textParts.join('\n').slice(0, AI_DOC_MAX);
 }
 
 async function _extractDocxText(file){
   await _loadMammoth();
   var data = await file.arrayBuffer();
   var result = await window.mammoth.extractRawText({ arrayBuffer: data });
-  return String((result && result.value) || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 18000);
+  return String((result && result.value) || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, AI_DOC_MAX);
 }
 
 async function _extractTextFile(file){
-  return String(await file.text()).replace(/\u0000/g,'').trim().slice(0, 18000);
+  return String(await file.text()).replace(/\u0000/g,'').trim().slice(0, AI_DOC_MAX);
 }
 
 function _showAIDocPreview(name, meta){
@@ -9932,17 +10054,12 @@ function _railSearch(query, limit){
   if(/пте|правил\S*\s+технічн/.test(q)) docFilter = 'ПТЕ';
   else if(/ісі|сигналізац|світлофор|семафор/.test(q)) docFilter = 'ІСІ';
   else if(/ірп|рух\S*\s+поїзд|маневров/.test(q)) docFilter = 'ІРП';
-  var terms = q.split(/[^0-9a-zа-яіїєґё'’-]+/i).filter(function(w){ return w.length > 3; });
   var askedClauses = q.match(/\b\d{1,2}\.\d{1,2}(?:\.\d{1,2})?\b/g) || [];
-  if(!terms.length && !askedClauses.length) return [];
+  var rank = _aiRank(_railKB.chunks.map(function(c){ return (c.section||'') + ' ' + c.text; }), q);
   var scored = [];
-  _railKB.chunks.forEach(function(c){
-    var t = c.text.toLowerCase(), sec = (c.section||'').toLowerCase(), s = 0;
-    terms.forEach(function(w){
-      if(t.indexOf(w) !== -1) s += 1;
-      if(sec.indexOf(w) !== -1) s += 0.5;
-    });
-    askedClauses.forEach(function(cl){ if(c.clause === cl) s += 8; });
+  _railKB.chunks.forEach(function(c, i){
+    var s = rank[i];
+    if(askedClauses.indexOf(c.clause) !== -1) s += 20;
     if(!s) return;
     if(docFilter && c.doc === docFilter) s *= 1.6;
     scored.push({c:c, s:s});
@@ -9975,43 +10092,15 @@ function _railContextBlock(hits){
          '\n\nПОВНІ НАЗВИ АКТІВ:\n' + refs;
 }
 
-// Which models this Groq key actually serves, probed live against the
-// proxy. Everything else the old router pointed at is gone: all four
-// vision models (llama-4-maverick, llama-4-scout, llama-3.2-*-vision)
-// answer model_not_found or model_decommissioned, so image questions
-// were failing on the primary AND the fallback and surfacing a raw API
-// error.
-//
-// The old router also sent anything that didn't trip a keyword list to
-// llama-3.1-8b-instant. That is what made the assistant look stupid: on
-// a standard braking-distance problem the 8b model reached for s = v0*t
-// and confidently returned double the right answer. Capability first
-// now, and we walk DOWN the chain only when a model is rate-limited.
-var AI_CHAIN = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
-// Server-side web search lives in the compound family. compound-mini is
-// the one that answers on this key - plain `groq/compound` is backed by
-// gpt-oss-120b and shares its (tight) rate limit.
-var AI_WEB_CHAIN = ['groq/compound-mini'].concat(AI_CHAIN);
+// ── Моделі ───────────────────────────────────────────────────────────
+// Groq час від часу вимикає моделі. Список живих:
+// https://console.groq.com/docs/models — і той самий перелік має бути
+// дозволений у workers/groq-proxy.js.
+// Йдемо згори вниз: наступна — лише коли попередня зайнята.
+var AI_TEXT  = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+var AI_WEB   = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];   // уміють шукати в інтернеті
+var AI_PHOTO = ['qwen/qwen3.8-27b'];                            // бачить зображення
 
-// gpt-oss models bill their hidden reasoning against max_tokens, so a
-// budget that looks generous for the visible answer still truncates it
-// mid-formula. These are deliberately roomy.
-function _selectAIModel(text, hasImage, hasDocument){
-  if(_aiWantsWeb(text)) return { chain: AI_WEB_CHAIN, maxTokens: 3000, web: true };
-  if(hasDocument)       return { chain: AI_CHAIN,     maxTokens: 4000, web: false };
-  if(hasImage)          return { chain: AI_CHAIN,     maxTokens: 3000, web: false };
-  return { chain: AI_CHAIN, maxTokens: 3500, web: false };
-}
-
-// Route to the web-search model when the question is about something no
-// static model can know. Explicit toggle wins; otherwise sniff for
-// freshness cues. Kept deliberately narrow - a false positive costs an
-// unnecessary web round-trip and a slower answer.
-function _aiWantsWeb(text){
-  if(_aiWebForced) return true;
-  var t = String(text || '').toLowerCase();
-  return /(погугл|загугл|пошука|пошукай|знайди в інтернет|в інтернеті|гугл|新闻|новин|курс (валют|долар|євро)|скільки коштує|яка ціна|погод|хто зараз|що зараз|останні|актуальн|сьогодні|вчора|цього тижня|цього року|розклад руху)/.test(t);
-}
 var _aiWebForced = false;
 function toggleAIWeb(){
   _aiWebForced = !_aiWebForced;
@@ -10021,6 +10110,21 @@ function toggleAIWeb(){
     b.title = _aiWebForced ? 'Пошук в інтернеті: увімкнено' : 'Пошук в інтернеті: авто';
   }
 }
+// Сам іде в інтернет лише за тим, чого точно немає ні на сайті, ні в
+// голові моделі. «Сьогодні» і «завтра» сюди не входять: це про розклад.
+var _AI_WEB_RE = _aiWord('погугл|загугл|гугл|інтернет|интернет|новин|новост|курс (валют|долар|доллар|євро|евро)|скільки (зараз )?коштує|сколько (сейчас )?стоит|яка (зараз )?ціна|погод|(розклад|расписание) (руху|поїзд|поезд|електрич|электрич|автобус)|(хто|кто) (зараз|сейчас)');
+function _aiWantsWeb(text){ return _aiWebForced || _AI_WEB_RE.test(text); }
+
+var _AI_CALC_RE = _aiWord('задач|розрахуй|розрахун|обчисл|порахуй|рассчитай|вычисли|посчитай|розв\'яж|реши|знайти|знайди|доведи|докажи');
+function _aiIsCalc(text){ return _AI_CALC_RE.test(text) || /\d\s*(км|м|кг|т|с|год|хв|н|кн|вт|квт|в|а|ом|%)([^а-яіїєґ]|$)/i.test(text); }
+
+// Проксі (workers/groq-proxy.js) пускає лише студентів, тож показуємо йому
+// підтвердження входу від Firebase. Ключа Groq на сайті немає.
+var _AI_PROXY = 'https://groq-proxy.dvdkunec.workers.dev';
+async function _getAIToken() {
+  try { return (window._getIdToken && await window._getIdToken()) || ''; } catch(e) { return ''; }
+}
+
 function setAIImage(base64,mime){
   aiDocAttachment = null;
   aiImageBase64=base64; aiImageMime=mime||'image/jpeg';
@@ -10029,15 +10133,33 @@ function setAIImage(base64,mime){
   var docBox = document.getElementById('ai-doc-preview');
   if(docBox) docBox.style.display='none';
 }
+// Фото з телефона важить кілька мегабайтів. Зменшуємо до розміру, на
+// якому дрібний текст іще читається.
+async function _aiTakePhoto(file){
+  aiAttachmentBusy = true;
+  var url = URL.createObjectURL(file);
+  try {
+    var img = new Image();
+    await new Promise(function(ok, no){ img.onload = ok; img.onerror = function(){ no(new Error('Не вдалося відкрити фото. Спробуй JPG або PNG.')); }; img.src = url; });
+    var data = '', side = 1600, quality = 0.85;
+    do {
+      var k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      var x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      data = c.toDataURL('image/jpeg', quality).split(',')[1];
+      side = Math.round(side * 0.8); quality = Math.max(0.6, quality - 0.08);
+    } while(data.length > 900000 && side > 500);
+    setAIImage(data, 'image/jpeg');
+  } catch(e) { alert(e.message || 'Не вдалося відкрити фото.'); }
+  finally { URL.revokeObjectURL(url); aiAttachmentBusy = false; }
+}
 async function handleAIImg(inp){
   const file=inp.files[0]; if(!file)return;
-  if((file.type||'').startsWith('image/')){
-    const reader=new FileReader();
-    reader.onload=e=>setAIImage(e.target.result.split(',')[1],file.type);
-    reader.readAsDataURL(file);
-  } else {
-    await _attachAIDocument(file);
-  }
+  if((file.type||'').startsWith('image/')) await _aiTakePhoto(file);
+  else await _attachAIDocument(file);
   inp.value='';
 }
 function handleAIPaste(e){
@@ -10045,10 +10167,7 @@ function handleAIPaste(e){
   for(const item of items){
     if(item.type.startsWith('image/')){
       e.preventDefault();
-      const file=item.getAsFile();
-      const reader=new FileReader();
-      reader.onload=ev=>setAIImage(ev.target.result.split(',')[1],file.type);
-      reader.readAsDataURL(file); break;
+      _aiTakePhoto(item.getAsFile()); break;
     }
   }
 }
@@ -10062,178 +10181,257 @@ function clearAIImg(){
 }
 function aiKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAI();}}
 
-var _AI_PROXY = 'https://groq-proxy.dvdkunec.workers.dev';
-// Проксі (workers/groq-proxy.js) пускає лише студентів, тож показуємо йому
-// підтвердження входу від Firebase. Ключа Groq на сайті немає.
-async function _getAIToken() {
-  try { return (window._getIdToken && await window._getIdToken()) || ''; } catch(e) { return ''; }
+// Документ і фото лишаються в розмові: «а що там у другому пункті?»
+// має працювати й після першої відповіді.
+var _aiDoc = null, _aiPhoto = null, _aiPhotoTurns = 0, _aiBusy = false, _aiChatId = 0;
+function aiNewChat(){
+  _aiChatId++; _aiBusy = false;
+  aiHistory = []; _aiDoc = null; _aiPhoto = null; _aiPhotoTurns = 0;
+  clearAIImg();
+  var box = document.getElementById('ai-msgs');
+  while(box && box.children.length > 1) box.removeChild(box.lastChild);
+  var btn = document.getElementById('ai-send');
+  if(btn) btn.disabled = false;
 }
+
+function _aiSystemPrompt(o){
+  var name = userData.firstname || '';
+  return [
+    'Ти — асистент StudentHub, сайту студентів УкрДУЗТ (Український державний університет залізничного транспорту, Харків). Допомагаєш вчитися: пояснюєш, розв\'язуєш, перевіряєш, готуєш до екзаменів.',
+    'Зараз ' + _aiDate(o.now) + ' ' + o.now.getFullYear() + ' року, ' + o.now.toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'}) + '.' +
+      (name ? ' Студента звати ' + name + '.' : '') + (group && group.name ? ' Група ' + group.name + (group.faculty ? ', ' + group.faculty : '') + '.' : ''),
+    '',
+    'ЯК ВІДПОВІДАТИ',
+    '- Українською, навіть якщо питають російською. Інша мова — лише на прохання або коли треба перекласти чи виконати вправу з іноземної.',
+    '- Спершу сама відповідь, потім пояснення. На просте питання вистачить одного-трьох речень. Без вступів, без переказу питання, без фраз «звертайся» наприкінці.',
+    '- На «ти», просто й по суті, як старшокурсник, що добре знає предмет.',
+    '- Питання нечітке, але зрозуміле — відповідай на найімовірніше. Уточнюй одним питанням лише тоді, коли без цього відповісти не можна.',
+    '- Не знаєш або не впевнений — скажи прямо. Не вигадуй фактів, цитат, джерел, посилань, номерів пунктів і оцінок.',
+    '- Якщо студент помиляється, скажи про це й поясни чому, не підтакуй.',
+    '- Списки й таблиці — коли вони справді зручніші за текст.',
+    '',
+    'ЗАДАЧІ',
+    '- Дано, формула, підстановка з одиницями, результат. Перед відповіддю перевір одиниці й чи реальний результат. Кінцеву відповідь виділи жирним.',
+    '- Бракує даних — скажи яких, і порахуй із припущенням, назвавши його припущенням.',
+    '- Формули пиши в LaTeX: \\( … \\) у рядку, \\[ … \\] окремо.',
+    o.photo ? '- Студент надіслав фото. Спершу коротко випиши умову так, як ти її прочитав. Чого не розібрати — скажи, не домислюй.' : '',
+    '',
+    o.web ? 'ІНТЕРНЕТ\n- Знайди відповідь пошуком і спирайся на знайдене, а не на пам\'ять. Наприкінці рядок «Джерела:» з одним-трьома посиланнями виду [назва](адреса), лише тими, які ти справді відкривав. Не знайшлося — так і скажи.'
+          : 'СВІЖІ ДАНІ\n- Інтернету в цій відповіді немає. Про новини, ціни, погоду чи хто зараз обіймає посаду скажи, що перевірити не можеш, і порадь кнопку 🌐 біля поля вводу.',
+    o.site ? '\nДАНІ САЙТУ\nЦе справжні дані студента. Відповідай за ними точно, нічого не додавай і не показуй зайвого. Чого тут немає — того ти не бачиш, так і скажи.\n' + o.site : '',
+    '\nЗАЛІЗНИЧНІ АКТИ\n' + RAIL_DOC_IDENTITIES,
+    o.rail ? 'Нижче дослівні уривки чинних актів. Якщо питання про норми чи правила, відповідай за ними й називай акт і пункт, наприклад «ІСІ, п. 5.4». Якщо уривки питання не покривають, скажи це. Якщо питання не про норми, не зважай на уривки.' + o.rail
+           : 'Уривків цих актів зараз немає: пояснити тему можна, але номерів пунктів і цитат не наводь.'
+  ].filter(function(x, i, a){ return x !== '' || a[i - 1] !== ''; }).join('\n');
+}
+
+// Уся розмова не влазить у хвилинний ліміт моделі, тож беремо останні
+// репліки, а довгі скорочуємо посередині: початок і кінець важливіші.
+function _aiHistoryFor(budget){
+  var out = [];
+  for(var i = aiHistory.length - 1; i >= 0 && out.length < 8; i--){
+    var s = String(aiHistory[i].content || '');
+    if(s.length > 2600) s = s.slice(0, 900) + '\n[…]\n' + s.slice(-1600);
+    if(s.length > budget) break;
+    budget -= s.length;
+    out.unshift({ role: aiHistory[i].role, content: s });
+  }
+  while(out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+
+function _aiMessages(o, web, scale){
+  var room = Math.round(13000 * scale);
+  var sys = _aiSystemPrompt({ now:o.now, photo:!!o.photo, web:web, site:o.site.slice(0, Math.round(7000 * scale)), rail:o.rail(Math.round(4600 * scale)) });
+  var text = o.text.slice(0, Math.round(16000 * scale));
+  room -= sys.length - 3500 + text.length;
+  o.partial = false;
+  if(o.doc){
+    var part = _aiDocExcerpt(o.doc.text, o.text, Math.max(2500 * scale, Math.min(8500 * scale, room)));
+    o.partial = !part.whole;
+    text = (text || 'Поясни коротко, про що цей документ, і випиши головне.') + '\n\nДокумент «' + o.doc.name + '»' +
+      (part.whole ? '' : ' (великий, тут початок і найдоречніші уривки; якщо відповіді в них немає, скажи це)') + ':\n"""\n' + part.text + '\n"""';
+    room -= part.text.length;
+  }
+  var messages = [{role:'system', content:sys}].concat(_aiHistoryFor(Math.max(0, Math.min(5000, room))));
+  if(o.photo) messages.push({role:'user', content:[{type:'text', text:text || 'Що на фото? Якщо це задача чи тест — розв\'яжи з поясненням.'}, {type:'image_url', image_url:{url:o.photo}}]});
+  else messages.push({role:'user', content:text});
+  return messages;
+}
+
+function _aiClean(s){
+  return String(s || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/【[^】]{0,80}】/g, '').trim();
+}
+
+async function _aiAsk(token, body, ms){
+  var stop = new AbortController(), timer = setTimeout(function(){ stop.abort(); }, ms);
+  try {
+    var r = await fetch(_AI_PROXY, { method:'POST', signal:stop.signal,
+      headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + token}, body:JSON.stringify(body) });
+    var d = null;
+    try { d = await r.json(); } catch(e) {}
+    if(d && !d.error && d.choices && d.choices[0]){
+      var reply = _aiClean(d.choices[0].message && d.choices[0].message.content), cut = d.choices[0].finish_reason === 'length';
+      if(reply) return { reply:reply, cut:cut };
+      return { error:{ code:cut ? 'too_long' : 'empty', message:'порожня відповідь' } };
+    }
+    return { error:(d && d.error) || { code:'http_' + r.status, message:'HTTP ' + r.status } };
+  } catch(e) {
+    return { error:{ code:e && e.name === 'AbortError' ? 'timeout' : 'network', message:(e && e.message) || '' } };
+  } finally { clearTimeout(timer); }
+}
+
+function _aiErrorText(e, photo){
+  var code = e.code || '';
+  if(code === 'login_required') return token ? '🔒 Moodle ще не підтвердив твій вхід. Спробуй за хвилину, а якщо не допоможе — вийди й увійди знову.' : '🔒 ШІ доступний після входу через Moodle.';
+  if(code === 'too_many_requests' || code === 'too_large' || code === 'auth_unavailable') return '⏳ ' + e.message;
+  if(code === 'network') return '📡 Немає зв\'язку з ШІ. Перевір інтернет і спробуй ще раз.';
+  if(code === 'timeout') return '⏳ ШІ думає надто довго. Спробуй ще раз або постав питання коротше.';
+  if(code === 'rate_limit_exceeded') return '⏳ Зараз забагато запитів до ШІ. Спробуй за хвилину.';
+  if(photo) return '📷 Не вдалося розібрати фото. Спробуй ще раз або напиши умову текстом.';
+  if(code === 'too_long') return '⚠️ Відповідь не вмістилася. Розбий питання на частини.';
+  return '⚠️ ШІ зараз не відповідає. Спробуй за хвилину.';
+}
+
 async function sendAI(){
   const inp=document.getElementById('ai-inp');
   const text=inp.value.trim();
-  const hasImage=!!aiImageBase64;
-  const hasDocument=!!(aiDocAttachment && aiDocAttachment.text);
-  if(aiAttachmentBusy){ alert('Зачекай, документ ще обробляється.'); return; }
-  if(!text&&!hasImage&&!hasDocument)return;
-  // Every vision model this Groq key used to point at is decommissioned,
-  // so an attached image could only ever produce a raw API error. Say
-  // that plainly rather than pretending to look at it.
-  if(hasImage){
-    appendAIMsg('me',text||'[Зображення]','data:'+aiImageMime+';base64,'+aiImageBase64,null);
-    clearAIImg();
-    appendAIMsg('other','📷 Розпізнавання зображень зараз недоступне — жодна з моделей на цьому ключі більше не приймає картинки. Надішли текстом або прикріпи PDF/DOCX: їх я читаю.');
-    return;
-  }
+  if(aiAttachmentBusy){ alert('Зачекай, вкладення ще обробляється.'); return; }
+  if(_aiBusy) return;
+  const newPhoto=aiImageBase64?'data:'+aiImageMime+';base64,'+aiImageBase64:null;
+  const newDoc=aiDocAttachment&&aiDocAttachment.text?aiDocAttachment:null;
+  if(!text&&!newPhoto&&!newDoc) return;
+
   inp.value='';
-  appendAIMsg('me',text||(hasDocument?('Файл: '+(aiDocAttachment.name||'Документ')):'?? ????'),hasImage?('data:'+aiImageMime+';base64,'+aiImageBase64):null,hasDocument?(aiDocAttachment.name||'Документ'):null);
-  let userContent, historyContent;
-  if(hasImage){
-    userContent=[{type:'text',text:text||'?? ??????????'},{type:'image_url',image_url:{url:'data:'+aiImageMime+';base64,'+aiImageBase64}}];
-    historyContent = text || '[Зображення]';
-  } else if(hasDocument){
-    userContent=(text?text+'\n\n':'Проаналізуй вкладений документ.\n\n')+
-      'Назва документа: '+(aiDocAttachment.name||'Документ')+'\n'+
-      'Формат: '+(aiDocAttachment.type||'DOCUMENT')+'\n'+
-      'Витягнутий текст документа:\n"""\n'+String(aiDocAttachment.text||'').slice(0,18000)+'\n"""';
-    historyContent=(text||'Запит по документу')+'\n[Документ: '+(aiDocAttachment.name||'Документ')+']';
-  } else {
-    userContent=text;
-    historyContent=text;
-  }
+  appendAIMsg('me',text||(newDoc?'Файл: '+newDoc.name:'Фото'),newPhoto,newDoc?newDoc.name:null);
   clearAIImg();
+  if(newDoc){ _aiDoc=newDoc; _aiPhoto=null; }
+  if(newPhoto){ _aiPhoto=newPhoto; _aiPhotoTurns=3; _aiDoc=null; }
+
+  const chat=_aiChatId, box=document.getElementById('ai-msgs');
+  _aiBusy=true;
   const thinkingDiv=document.createElement('div');
   thinkingDiv.className='msg other';
   thinkingDiv.innerHTML='<div class="msg-bubble"><div class="ai-thinking"><span></span><span></span><span></span></div></div>';
-  document.getElementById('ai-msgs').appendChild(thinkingDiv);
-  document.getElementById('ai-msgs').scrollTop=99999;
+  box.appendChild(thinkingDiv); box.scrollTop=99999;
   document.getElementById('ai-send').disabled=true;
+  const finish=(msg)=>{
+    thinkingDiv.remove();
+    if(chat!==_aiChatId) return;
+    appendAIMsg('other',msg);
+    _aiBusy=false;
+    document.getElementById('ai-send').disabled=false;
+  };
   try {
-    const contextParts = _buildAIContextParts();
-    const modelPlan = _selectAIModel(text, hasImage, hasDocument);
-    // Pull the relevant clauses of ПТЕ/ІСІ/ІРП before asking the model.
-    let railBlock = '';
-    if(_isRailTopic(text)){
+    const now=new Date();
+    // «А післязавтра?» — тема лишилася в попередньому питанні.
+    const prev=aiHistory.filter(m=>m.role==='user').slice(-1)[0];
+    let topics=_aiTopics(text);
+    const followUp=text.length<45&&!!prev;
+    if(followUp&&(!Object.keys(topics).length||topics.plan)) topics=Object.assign(_aiTopics(prev.content),topics);
+    const attached=!!(newPhoto||newDoc);
+    const web=!attached&&_aiWantsWeb(text);
+    if(attached||web) topics={};
+    const onSite=Object.keys(topics).length>0;
+
+    const photo=newPhoto||(_aiPhoto&&!web&&!onSite&&_aiPhotoTurns-->0?_aiPhoto:null);
+    const doc=newDoc||(web?null:_aiDoc);
+    const calc=_aiIsCalc(text);
+
+    // Уривки ПТЕ, ІСІ, ІРП — для питань про норми. У задачі «поїзд
+    // проїхав 200 км» вони лише збивають, якщо акт не названо прямо.
+    let hits=[];
+    if(!attached&&!web&&_isRailTopic(text)&&(!calc||RAIL_ABBR.test(text))){
       await _loadRailKB();
-      const hits = _railSearch(text, 5);
-      railBlock = _railContextBlock(hits);
-      if(hits.length) console.info('[kb] rail clauses used:', hits.map(h => h.doc + ' ' + _railClauseLabel(h)).join(', '));
+      hits=_railSearch(text,6);
     }
-    // The web-capable model has a search tool. Telling it "say you're
-    // unsure about time-sensitive things" makes it decline instead of
-    // searching, so that rule is swapped for its opposite on this path.
-    const freshnessRule = modelPlan.web
-      ? "- You have a live web search tool. For anything time-sensitive (news, prices, dates, schedules, who currently holds a post) SEARCH FIRST and answer from what you found. Name the sources. Never answer such a question from memory, and never tell the user to search themselves."
-      : "- Never guess at anything time-sensitive (news, prices, schedules, who currently holds a post). Say plainly that you cannot verify it, and suggest turning on the 🌐 web-search button.";
-    const systemPrompt = [
-      "You are StudentHub academic assistant for university students.",
-      "Today is " + new Date().toLocaleDateString('uk-UA', {weekday:'long', year:'numeric', month:'long', day:'numeric'}) + ".",
-      "RULES:",
-      "- Always answer in Ukrainian.",
-      "- Use site context when it is available.",
-      "- Do not invent facts. If you are unsure, say so clearly.",
-      freshnessRule,
-      "- For calculations, state the formula first, then substitute the numbers, then give the result with units. Sanity-check the result before presenting it.",
-      "- If the request is vague, ask one short clarifying question only when necessary.",
-      "- Keep short answers concise and practical.",
-      "- For difficult study questions give structured answers without unnecessary filler.",
-      "- If the user asks to solve a task, explain step by step.",
-      "- If the user asks for a summary, plan, explanation, or study help, format it like a practical cheat sheet.",
-      "- Use markdown: **bold**, headings, bullet lists, and `code` when useful.",
-      "- Write like a helpful student assistant, not like a bureaucratic manual.",
-      "- Abbreviations of the course's normative acts, never to be expanded any other way: " + RAIL_DOC_IDENTITIES,
-      railBlock
-        ? "- The excerpts below are the VERBATIM current text of ПТЕ / ІСІ / ІРП. Answer strictly from them, quote the wording, and cite the act and clause number (e.g. «ІСІ, п. 5.4»). If the excerpts do not cover the question, say so plainly instead of recalling it from memory - your own recollection of these acts is not reliable."
-        : "- No excerpts of ПТЕ / ІСІ / ІРП are attached to this turn. You may explain the topic in general terms, but you must NOT quote or invent any clause number of these acts. Say which act covers the question and suggest the user asks about the specific term so the exact clause can be pulled."
-    ].join('\n')
-      + (contextParts.length ? '\nSite context: ' + contextParts.join('. ') : '')
-      + railBlock;
-    const historyForAPI=aiHistory.slice(-9).map((m,i,arr)=>{
-      if(i<arr.length-1&&Array.isArray(m.content)){
-        const textOnly=_aiPlainText(m.content);
-        return {role:m.role,content:textOnly||'[??????????]'};
-      }
-      return typeof m.content === 'string' ? m : {role:m.role,content:_aiPlainText(m.content)||'[??????????]'};
-    });
-    const messages=[{role:'system',content:systemPrompt},...historyForAPI,{role:'user',content:userContent}];
-    // Walk the chain instead of retrying once: the strongest model has
-    // the tightest rate limit, so "busy" has to degrade to a weaker
-    // model rather than turning into an error the user sees.
-    let data=null, lastError=null, usedModel=null;
+    const o={ now, text, photo, doc, site:onSite?await _aiSiteContext(topics,now):'',
+      rail:(max)=>{ let n=hits.length; while(n>1&&hits.slice(0,n).reduce((s,h)=>s+h.text.length,0)>max) n--; return _railContextBlock(hits.slice(0,n)); } };
+
+    let steps;
+    if(photo) steps=AI_PHOTO.map(m=>({m}));
+    else if(web) steps=AI_WEB.map(m=>({m,web:true})).concat(AI_TEXT.map(m=>({m})));
+    else steps=AI_TEXT.map(m=>({m}));
+
     const aiToken=await _getAIToken();
-    for(const model of modelPlan.chain){
-      const r=await fetch(_AI_PROXY,{
-        method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiToken},
-        body:JSON.stringify({model,max_tokens:modelPlan.maxTokens,messages,temperature:0.35})
-      });
-      const d=await r.json();
-      if(!d.error && d.choices && d.choices[0]){ data=d; usedModel=model; break; }
-      lastError=d.error||{message:'HTTP '+r.status};
-      console.warn('[ai] model '+model+' failed:', lastError.code||'', lastError.message||'');
-      // Відмовив сам проксі — інша модель тут не допоможе.
-      if(/^(login_required|too_many_requests|too_large|auth_unavailable)$/.test(lastError.code||'')) break;
+    let done=null, last={}, busy=false;
+    for(const s of steps){
+      for(const scale of [1,0.5]){
+        const r=await _aiAsk(aiToken,{ model:s.m, messages:_aiMessages(o,!!s.web,scale), web:!!s.web,
+          effort:s.web||(onSite&&!calc)?'low':'medium', max_tokens:calc||photo?4000:3000, temperature:0.3 }, s.web?70000:45000);
+        if(r.reply){ done=r; done.web=!!s.web; break; }
+        last=r.error;
+        console.warn('[ai] '+s.m+':', last.code||last.type||'', last.message||'');
+        // Запит більший за хвилинний ліміт моделі — пробуємо вдвічі менший.
+        if(!/too large|reduce (the|your)|context.length/i.test(last.message||'')) break;
+      }
+      if(last.code==='rate_limit_exceeded') busy=true;
+      if(done||chat!==_aiChatId||/^(login_required|too_many_requests|too_large|auth_unavailable|network)$/.test(last.code||'')) break;
     }
-    if(!data){
-      thinkingDiv.remove();
-      var code=(lastError&&lastError.code)||'';
-      if(code==='login_required' && !_authIsMine()) _authRetryStart();
-      var msg = code==='login_required'
-        ? (token ? '🔒 Moodle ще не підтвердив твій вхід. Спробуй за хвилину, а якщо не допоможе — вийди й увійди знову.' : '🔒 ШІ доступний після входу через Moodle.')
-        : code==='rate_limit_exceeded'
-        ? '⏳ Ліміт запитів вичерпано — усі моделі зараз зайняті. Спробуй за хвилину.'
-        : ('⚠️ Не вдалося отримати відповідь: '+((lastError&&lastError.message)||'невідома помилка'));
-      appendAIMsg('other',msg);
-      document.getElementById('ai-send').disabled=false;
+    if(!done){
+      if(last.code==='login_required'&&!_authIsMine()) _authRetryStart();
+      finish(_aiErrorText(busy&&last.code!=='network'?{code:'rate_limit_exceeded'}:last,!!photo));
       return;
     }
-    let reply=data.choices?.[0]?.message?.content||'';
-    if(!reply.trim()){
-      // gpt-oss puts its chain of thought in a separate `reasoning`
-      // field; if the budget ran out before any visible answer, say so
-      // instead of rendering an empty bubble.
-      reply = data.choices?.[0]?.finish_reason==='length'
-        ? '⚠️ Відповідь вийшла надто довгою і обірвалася. Спробуй звузити питання.'
-        : 'Вибач, не вдалося отримати відповідь.';
-    }
-    if(usedModel && usedModel!==modelPlan.chain[0]) console.info('[ai] answered with fallback model:', usedModel);
-    aiHistory.push({role:'user',content:historyContent});
-    aiHistory.push({role:'assistant',content:reply});
-    thinkingDiv.remove();
-    _loadKaTeX().then(()=>appendAIMsg('other',reply));
-  } catch(e){thinkingDiv.remove();appendAIMsg('other','Connection error: '+e.message);}
-  document.getElementById('ai-send').disabled=false;
+    let shown=done.reply;
+    if(web&&!done.web) shown='🌐 *Пошук в інтернеті зараз недоступний, відповідаю без нього.*\n\n'+shown;
+    if(done.cut) shown+='\n\n*Відповідь обірвалася. Напиши «продовжуй».*';
+    if(newDoc&&o.partial) shown+='\n\n*Документ великий, тож я прочитав лише частину. Питай про конкретні розділи, і я їх знайду.*';
+    if(chat===_aiChatId) aiHistory.push(
+      {role:'user',content:(text||(newDoc?'Поясни документ':'Розбери фото'))+(newDoc?'\n[додано документ «'+newDoc.name+'»]':newPhoto?'\n[додано фото]':'')},
+      {role:'assistant',content:done.reply});
+    await _loadKaTeX();
+    finish(shown);
+  } catch(e){
+    console.error('[ai]',e);
+    finish('⚠️ Щось пішло не так. Спробуй ще раз.');
+  }
 }
+
+// Markdown → HTML. Код, формули й посилання спершу ховаємо за мітками,
+// решту екрануємо, тож теги з відповіді на сторінку не потрапляють.
 function renderMarkdown(text){
-  const mathBlocks=[];
-  let t=text;
-  t=t.replace(/\\\[([\s\S]*?)\\\]/g,(_,m)=>{mathBlocks.push({type:'block',tex:m});return`%%MATH_BLOCK_${mathBlocks.length-1}%%`;});
-  t=t.replace(/\$\$([\s\S]*?)\$\$/g,(_,m)=>{mathBlocks.push({type:'block',tex:m});return`%%MATH_BLOCK_${mathBlocks.length-1}%%`;});
-  t=t.replace(/\\\(([\s\S]*?)\\\)/g,(_,m)=>{mathBlocks.push({type:'inline',tex:m});return`%%MATH_INLINE_${mathBlocks.length-1}%%`;});
-  t=t.replace(/\$([^\$\n]+)\$/g,(_,m)=>{mathBlocks.push({type:'inline',tex:m});return`%%MATH_INLINE_${mathBlocks.length-1}%%`;});
-  t=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  t=t.replace(/```(\w*)\n?([\s\S]*?)```/g,(_,lang,code)=>'<pre style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;margin:8px 0;font-family:\'JetBrains Mono\',monospace;font-size:12px;line-height:1.5;">'+(lang?'<div style="font-size:9px;color:var(--accent);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;">'+lang+'</div>':'')+code+'</pre>');
-  t=t.replace(/`([^`\n]+)`/g,'<code style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-family:\'JetBrains Mono\',monospace;font-size:12px;">$1</code>');
-  t=t.replace(/^### (.+)$/gm,'<div style="font-size:14px;font-weight:700;margin:10px 0 4px;color:var(--accent);">$1</div>');
-  t=t.replace(/^## (.+)$/gm,'<div style="font-size:16px;font-weight:800;margin:12px 0 5px;border-bottom:1px solid var(--border);padding-bottom:4px;">$1</div>');
-  t=t.replace(/^# (.+)$/gm,'<div style="font-size:18px;font-weight:800;margin:14px 0 6px;">$1</div>');
-  t=t.replace(/\*\*(.+?)\*\*/g,'<strong style="font-weight:700;">$1</strong>');
-  t=t.replace(/\*([^*\n]+)\*/g,'<em>$1</em>');
-  t=t.replace(/^---+$/gm,'<hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">');
-  t=t.replace(/^[\-\*] (.+)$/gm,'<li style="margin:4px 0;">$1</li>');
-  t=t.replace(/^\d+\. (.+)$/gm,'<li style="margin:4px 0;">$1</li>');
-  t=t.replace(/(<li[^>]*>[\s\S]*?<\/li>\n?)+/g,m=>'<ul style="margin:8px 0;padding-left:22px;">'+m+'</ul>');
-  t=t.replace(/\n\n+/g,'</p><p style="margin:8px 0;">');
-  t=t.replace(/\n/g,'<br>');
-  t='<p style="margin:0;">'+t+'</p>';
-  t=t.replace(/%%MATH_BLOCK_(\d+)%%/g,(_,i)=>{
-    try{return'<div style="overflow-x:auto;margin:10px 0;padding:8px 0;text-align:center;">'+window.katex.renderToString(mathBlocks[i].tex,{displayMode:true,throwOnError:false})+'</div>';}
-    catch(e){return'<code>'+escHtml(mathBlocks[i].tex)+'</code>';}
-  });
-  t=t.replace(/%%MATH_INLINE_(\d+)%%/g,(_,i)=>{
-    try{return window.katex.renderToString(mathBlocks[i].tex,{displayMode:false,throwOnError:false});}
-    catch(e){return'<code>'+escHtml(mathBlocks[i].tex)+'</code>';}
-  });
-  return t;
+  const kept=[];
+  const keep=h=>'\u0001'+(kept.push(h)-1)+'\u0001';
+  const math=(tex,block)=>{
+    let h;
+    try{ h=window.katex.renderToString(tex,{displayMode:block,throwOnError:false}); }catch(e){ h='<code>'+escHtml(tex)+'</code>'; }
+    return keep(block?'<div class="md-math">'+h+'</div>':h);
+  };
+  let t=String(text||'').replace(/\u0001/g,'').replace(/\r/g,'');
+  t=t.replace(/```([^\n`]*)\n([\s\S]*?)(```|$)/g,(_,lang,code)=>'\n'+keep('<pre class="md-code">'+(lang.trim()?'<div class="md-lang">'+escHtml(lang.trim())+'</div>':'')+escHtml(code.replace(/\n$/,''))+'</pre>')+'\n');
+  t=t.replace(/`([^`\n]+)`/g,(_,c)=>keep('<code class="md-in">'+escHtml(c)+'</code>'));
+  t=t.replace(/\\\[([\s\S]*?)\\\]/g,(_,m)=>math(m,true)).replace(/\$\$([\s\S]*?)\$\$/g,(_,m)=>math(m,true));
+  t=t.replace(/\\\(([\s\S]*?)\\\)/g,(_,m)=>math(m,false)).replace(/\$([^\s$]|[^\s$][^$\n]*[^\s$])\$(?!\d)/g,(_,m)=>math(m,false));
+  t=t.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s()<>"'`]+(?:\([^\s()<>"'`]*\)[^\s()<>"'`]*)*)\)/g,(_,n,u)=>keep('<a href="'+escHtml(u)+'" target="_blank" rel="noopener noreferrer">'+escHtml(n.replace(/\*/g,''))+'</a>'));
+  t=escHtml(t).replace(/&lt;br\s*\/?&gt;/gi,'<br>');
+  const inline=s=>s.replace(/\*\*([^\n]+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[\s(«>])\*([^*\s][^*\n]*?)\*(?=[\s.,;:!?)»<]|$)/g,'$1<em>$2</em>');
+  const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+  const isItem=l=>/^\s*([-*•]|\d{1,3}[.)])\s+\S/.test(l);
+  const lines=t.split('\n'), out=[]; let para=[], item=null;
+  const endPara=()=>{ if(para.length){ out.push('<p>'+inline(para.join('<br>'))+'</p>'); para=[]; } };
+  const endItem=()=>{ if(item){ out.push('<div class="md-li" style="margin-left:'+item.d*18+'px"><span>'+item.mark+'</span><div>'+inline(item.text.join('<br>'))+'</div></div>'); item=null; } };
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i], next=lines[i+1]||''; let m;
+    if(!l.trim()){ endPara(); if(!/^\s{2,}\S/.test(next)||isItem(next)) endItem(); continue; }
+    if(l.includes('|')&&/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(next)&&next.includes('|')){
+      endPara(); endItem();
+      const head=cells(l), rows=[];
+      for(i+=2;i<lines.length&&lines[i].includes('|')&&lines[i].trim();i++) rows.push(cells(lines[i]));
+      i--;
+      out.push('<div class="md-table"><table><thead><tr>'+head.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(r=>'<tr>'+head.map((_,k)=>'<td>'+inline(r[k]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');
+      continue;
+    }
+    if((m=l.match(/^\s*(#{1,6})\s+(.+?)\s*#*$/))){ endPara(); endItem(); out.push('<div class="md-h md-h'+Math.min(m[1].length,3)+'">'+inline(m[2])+'</div>'); continue; }
+    if(/^\s*([-*_])\1{2,}\s*$/.test(l)){ endPara(); endItem(); out.push('<hr class="md-hr">'); continue; }
+    if((m=l.match(/^(\s*)([-*•]|\d{1,3}[.)])\s+(.+)$/))){ endPara(); endItem(); item={d:Math.min(3,Math.floor(m[1].length/2)),mark:/\d/.test(m[2])?m[2]:'•',text:[m[3]]}; continue; }
+    if((m=l.match(/^\s*&gt;\s?(.*)$/))){ endPara(); endItem(); out.push('<div class="md-q">'+inline(m[1])+'</div>'); continue; }
+    if(item&&/^\s/.test(l)){ item.text.push(l.trim()); continue; }
+    endItem(); para.push(l.trim());
+  }
+  endPara(); endItem();
+  return out.join('').replace(/\u0001(\d+)\u0001/g,(_,i)=>kept[i]||'').replace(/\u0001(\d+)\u0001/g,(_,i)=>kept[i]||'');
 }
 
 function appendAIMsg(side,text,imgSrc,fileLabel){
@@ -10395,6 +10593,7 @@ var filesSearchQuery='';
 // ── LOGOUT ──
 function doLogout(){
   _authRetryStop();
+  aiNewChat(); // розмову з ШІ не має бачити наступний за цим комп'ютером
   if(window.StudentQuiz) StudentQuiz.reset();
   unsubs.forEach(u=>u());
   if(chatUnsub)chatUnsub();

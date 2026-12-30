@@ -110,9 +110,21 @@ service cloud.firestore {
     // Посилання на Zoom. Курс у Moodle бачить лише той, хто в ньому
     // записаний, тож кожен збирає зі своїх курсів, а результат спільний:
     // інакше одногрупник із іншим набором курсів кнопок не побачить.
-    match /zoomLinks/{id} { allow read, write: if isStudent(); }
+    // Студент може лише ДОДАТИ нове посилання. Змінити чи прибрати вже
+    // зібране — тільки модератор, інакше будь-хто підмінив би пару всім.
+    match /zoomLinks/{id} {
+      allow read: if isStudent();
+      allow create: if isStudent() && !isBanned() && id == 'shared';
+      allow update: if isMod()
+                    || (isStudent() && !isBanned()
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['links'])
+                        && !request.resource.data.links.diff(resource.data.links)
+                             .affectedKeys().hasAny(resource.data.links.keys()));
+      allow delete: if isMod();
+    }
 
-    // Те, що студент сам переніс з UniHub: оцінки, розклад сесії, тиждень.
+    // Особисте: оцінки, сесія й тиждень з UniHub, список переписок,
+    // сповіщення.
     // Тільки власник — без винятку навіть для адмінів: це особисті оцінки.
     match /unihubPrivate/{userId} {
       allow read, write: if isStudent() && request.auth.uid == userId;

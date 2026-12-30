@@ -821,6 +821,7 @@ function _authRetryStart() {
     await startUserSettingsSync();
     if(!same()) return;
     _startUnihubSync();
+    _startPrivateSync();
     // Без підтвердженого входу база не віддає нічого, крім оголошень і
     // списку груп, тож решту підписуємо заново.
     if(await loadUserRole()) return;
@@ -924,8 +925,7 @@ async function _initAppOnce() {
   // Only now is the name known. Logging the login any earlier - as it was
   // - recorded it as "?", because loadUserInfo is what fills userData.
   _logLoginOnce();
-  _initChatDmRoomsSync();
-  _initNotificationsSync();
+  _startPrivateSync();
   setupNav();
   _initMovingSliders();
   await startUserSettingsSync();
@@ -2918,6 +2918,15 @@ async function _zoomPublish() {
     // Поки в документі лежать записи старих версій, merge їх не чистить.
     // Один раз перезаписуємо документ цілком, далі знову доповнюємо.
     var purge = _zoomSharedStale;
+    // Міняти вже зібране можуть лише модератори, студент — тільки додавати
+    // нове: інакше будь-хто підмінив би посилання на пару всім одразу.
+    if(!canMod()) {
+      var snap = await fb.getDoc(fb.doc(window._db, 'zoomLinks', 'shared'));
+      var have = (snap.exists() && (snap.data() || {}).links) || {};
+      Object.keys(have).forEach(function(k){ delete map[k]; });
+      if(!Object.keys(map).length) return;
+      purge = false;
+    }
     await fb.setDoc(fb.doc(window._db, 'zoomLinks', 'shared'), { links: map }, { merge: !purge });
     _zoomSharedStale = false;
   } catch(e) {
@@ -4894,10 +4903,17 @@ async function _parseMoodleResponse(r) {
   }
 }
 
+// Токен — це вхід у Moodle, тож іде в тілі запиту. В адресі він лишався
+// в журналах мережі й сервера, звідки його легко показати випадково.
+function _moodleFetch(tok, fn, params, opts) {
+  const body = new URLSearchParams(params || '');
+  body.set('wstoken', tok); body.set('wsfunction', fn); body.set('moodlewsrestformat', 'json');
+  return fetch(MOODLE+'/webservice/rest/server.php', { method:'POST', body, ...(opts || {}) });
+}
+
 async function moodleCall(fn, params={}) {
-  const p = new URLSearchParams({ wstoken:token, wsfunction:fn, moodlewsrestformat:'json', ...params });
   try {
-    const r = await fetch(MOODLE+'/webservice/rest/server.php?'+p);
+    const r = await _moodleFetch(token, fn, params);
     return _parseMoodleResponse(r);
   } catch(e) {
     console.warn('Moodle request failed:', fn, e);
@@ -5369,7 +5385,7 @@ async function loadDeadlines() {
         for(let i=0; i<courses.length; i+=chunkSize) chunks.push(courses.slice(i,i+chunkSize));
         const chunkResults = await Promise.all(chunks.map(chunk => {
           const courseids = chunk.map((c,i)=>`courseids[${i}]=${c.id}`).join('&');
-          return fetch(MOODLE+'/webservice/rest/server.php?wstoken='+token+'&wsfunction=mod_assign_get_assignments&moodlewsrestformat=json&'+courseids)
+          return _moodleFetch(token,'mod_assign_get_assignments',courseids)
             .then(r=>r.json()).catch(()=>null);
         }));
         const extraEvents = [];
@@ -7625,8 +7641,7 @@ function _saveChatDmRooms() {
 async function _saveChatDmRoomsToCloud() {
   if(!window._db || !window._fb || !userData.userid) return;
   try {
-    const {doc, setDoc} = window._fb;
-    await setDoc(doc(window._db,'users',String(userData.userid)), {
+    await window._fb.setDoc(_unihubDoc(), {
       chatMeta: { dmRooms: _chatDmRooms.slice(0,20), updatedAt: Date.now() }
     }, {merge:true});
   } catch(e) {}
@@ -7639,23 +7654,61 @@ function _mergeDmRooms(primary, incoming) {
   });
   return Object.keys(map).map(function(k){ return map[k]; }).slice(0,20);
 }
-function _initChatDmRoomsSync() {
-  if(!window._db || !window._fb || !userData.userid) return;
-  const {doc, onSnapshot} = window._fb;
-  onSnapshot(doc(window._db,'users',String(userData.userid)), function(snap){
-    if(!snap.exists()) return;
-    var data = snap.data() || {};
-    var cloudRooms = (data.chatMeta && Array.isArray(data.chatMeta.dmRooms)) ? data.chatMeta.dmRooms : [];
-    var merged = _mergeDmRooms(_chatDmRooms, cloudRooms);
-    var changed = JSON.stringify(merged) !== JSON.stringify(_chatDmRooms);
-    _chatDmRooms = merged;
-    try { localStorage.setItem('sh_dm_rooms', JSON.stringify(_chatDmRooms)); } catch(e) {}
-    if(changed) {
-      setupChatRooms();
-      renderDashboardSummary();
-      _startGlobalMessageListener();
-    }
+// З ким студент листується і що йому приходить у сповіщеннях, бачить лише
+// він сам. Раніше це лежало в профілі users, а профілі читають усі
+// студенти. Тепер — в особистому документі поруч з оцінками.
+var _privateUnsub = null;
+function _applyCloudRooms(meta) {
+  var cloud = (meta && Array.isArray(meta.dmRooms)) ? meta.dmRooms.filter(function(r){ return r && _isMyDm(r.id); }) : [];
+  var merged = _mergeDmRooms(_chatDmRooms, cloud);
+  if(JSON.stringify(merged) === JSON.stringify(_chatDmRooms)) return;
+  _chatDmRooms = merged;
+  try { localStorage.setItem('sh_dm_rooms', JSON.stringify(_chatDmRooms)); } catch(e) {}
+  setupChatRooms();
+  renderDashboardSummary();
+  _startGlobalMessageListener();
+}
+function _applyCloudNotifs(box) {
+  var items = box && Array.isArray(box.items) ? box.items : null;
+  if(!items || JSON.stringify(items) === JSON.stringify(notifList)) return;
+  notifList = items;
+  _saveNotificationsLocal();
+  updateBellCount();
+  renderNotifs();
+}
+function _startPrivateSync() {
+  if(_privateUnsub || !window._db || !window._fb || !userData.userid) return;
+  _privateUnsub = window._fb.onSnapshot(_unihubDoc(), function(snap){
+    if(snap.metadata && snap.metadata.hasPendingWrites) return;
+    var d = snap.exists() ? (snap.data() || {}) : {};
+    _applyCloudRooms(d.chatMeta);
+    _applyCloudNotifs(d.notifications);
+  }, function(err){
+    _privateUnsub = null; // після пізнього входу підпишемося знову
+    console.warn('[private] sync error:', err && err.code);
   });
+  _movePrivateOutOfProfile();
+}
+// Одноразове перенесення зі старого місця. Стираємо в профілі лише тоді,
+// коли копія в особистому документі вже точно є.
+async function _movePrivateOutOfProfile() {
+  try {
+    const { doc, getDoc, setDoc } = window._fb;
+    const uid = String(userData.userid), profile = doc(window._db, 'users', uid);
+    const pub = await getDoc(profile), old = pub.exists() ? (pub.data() || {}) : {};
+    if(!old.chatMeta && !old.notifications) return;
+    const mine = await getDoc(_unihubDoc()), have = mine.exists() ? (mine.data() || {}) : {};
+    if(String(userData.userid) !== uid) return;
+    const patch = {};
+    if(old.chatMeta) {
+      _applyCloudRooms(old.chatMeta);
+      _applyCloudRooms(have.chatMeta);
+      patch.chatMeta = { dmRooms: _chatDmRooms.slice(0,20), updatedAt: Date.now() };
+    }
+    if(old.notifications && !have.notifications) patch.notifications = old.notifications;
+    if(Object.keys(patch).length) await setDoc(_unihubDoc(), patch, { merge: true });
+    await setDoc(profile, { chatMeta: null, notifications: null }, { merge: true });
+  } catch(e) { console.warn('[private] could not move from profile:', e && e.code || e); }
 }
 function _dmRoomId(uidA, uidB) {
   return 'dm-' + [String(uidA), String(uidB)].sort().join('-');
@@ -10458,26 +10511,10 @@ function _saveNotificationsLocal(){ localStorage.setItem(_notifStorageKey(),JSON
 async function _saveNotificationsCloud(){
   if(!window._db||!window._fb||!userData.userid) return;
   try{
-    const {doc,setDoc}=window._fb;
-    await setDoc(doc(window._db,'users',String(userData.userid)),{
+    await window._fb.setDoc(_unihubDoc(),{
       notifications:{items:notifList.slice(0,50),updatedAt:Date.now()}
     },{merge:true});
   }catch(e){}
-}
-function _initNotificationsSync(){
-  if(!window._db||!window._fb||!userData.userid) return;
-  const {doc,onSnapshot}=window._fb;
-  onSnapshot(doc(window._db,'users',String(userData.userid)),function(snap){
-    if(!snap.exists()) return;
-    var data=snap.data()||{};
-    var items=data.notifications&&Array.isArray(data.notifications.items)?data.notifications.items:null;
-    if(!items) return;
-    if(JSON.stringify(items)===JSON.stringify(notifList)) return;
-    notifList=items;
-    _saveNotificationsLocal();
-    updateBellCount();
-    renderNotifs();
-  });
 }
 function loadNotifications(){
   const raw=localStorage.getItem(_notifStorageKey());
@@ -10598,6 +10635,7 @@ function doLogout(){
   unsubs.forEach(u=>u());
   if(chatUnsub)chatUnsub();
   if(_userSettingsUnsub)_userSettingsUnsub();
+  if(_privateUnsub){_privateUnsub();_privateUnsub=null;}
   if(_presenceInterval)clearInterval(_presenceInterval);
   if(_presenceUnsub)_presenceUnsub();
   if(_onlineUnsub){_onlineUnsub();_onlineUnsub=null;}
@@ -10668,7 +10706,7 @@ if(sv&&sgid){
       // одразу, паралельно із завантаженням Firebase, а не після нього.
       const ctrl=new AbortController();
       const tid=setTimeout(()=>ctrl.abort(),5000);
-      const testP=fetch(MOODLE+'/webservice/rest/server.php?wstoken='+sv+'&wsfunction=core_webservice_get_site_info&moodlewsrestformat=json',{signal:ctrl.signal});
+      const testP=_moodleFetch(sv,'core_webservice_get_site_info',null,{signal:ctrl.signal});
       await whenFirebase();
       const {doc,getDoc}=window._fb;
       const testR=await testP;
@@ -11460,12 +11498,12 @@ async function _loadNoDlAssignments() {
     const [assignResults, quizResults] = await Promise.all([
       Promise.all(chunks.map(chunk => {
         const courseids = chunk.map((c,i)=>`courseids[${i}]=${c.id}`).join('&');
-        return fetch(MOODLE+'/webservice/rest/server.php?wstoken='+token+'&wsfunction=mod_assign_get_assignments&moodlewsrestformat=json&'+courseids)
+        return _moodleFetch(token,'mod_assign_get_assignments',courseids)
           .then(r => _parseMoodleResponse(r)).catch(()=>null);
       })),
       Promise.all(chunks.map(chunk => {
         const courseids = chunk.map((c,i)=>`courseids[${i}]=${c.id}`).join('&');
-        return fetch(MOODLE+'/webservice/rest/server.php?wstoken='+token+'&wsfunction=mod_quiz_get_quizzes_by_courses&moodlewsrestformat=json&'+courseids)
+        return _moodleFetch(token,'mod_quiz_get_quizzes_by_courses',courseids)
           .then(r => _parseMoodleResponse(r)).catch(()=>null);
       }))
     ]);

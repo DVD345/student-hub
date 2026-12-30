@@ -158,22 +158,22 @@ function _loadKaTeX() {
     <div class="auto-login-hint" aria-live="polite"><span class="auto-login-spin"></span>Входимо в StudentHub…</div>
     <div class="auth-box">
       <div class="field"><label>Логін від Moodle</label><input type="text" id="li" placeholder="Ваш логін" autocomplete="username"></div>
-      <div class="field password-field"><label>Пароль від Moodle</label><input type="password" id="lp" placeholder="Ваш пароль" autocomplete="current-password"><button class="pass-toggle" type="button" id="pass-toggle" onclick="toggleLoginPassword()" aria-label="Показати пароль" aria-pressed="false">👁</button></div>
-      <button class="btn-primary" id="login-btn" onclick="doLogin()">Увійти →</button>
+      <div class="field password-field"><label>Пароль від Moodle</label><input type="password" id="lp" placeholder="Ваш пароль" autocomplete="current-password"><button class="pass-toggle" type="button" id="pass-toggle" onclick="toggleLoginPassword()" aria-label="Показати пароль" aria-pressed="false"><i class="ic-eye"></i></button></div>
+      <button class="btn-primary" id="login-btn" onclick="doLogin()">Увійти</button>
       <div class="err-box" id="lerr"></div>
       <button class="guest-btn" type="button" onclick="enterGuestMode()">Переглянути як гість</button>
     </div>
 
     <div class="login-security">
-      <div class="login-security-title">🔒 Ваші дані в безпеці</div>
+      <div class="login-security-title">Ваші дані в безпеці</div>
       <p>
         Логін і пароль <strong style="color:var(--text)">не зберігаються</strong> на наших серверах.
         Вони йдуть захищеним з'єднанням через наш проксі до <strong style="color:var(--text)">do.kart.edu.ua</strong>.
-        <a href="https://github.com/DVD345/student-hub" target="_blank" rel="noopener" style="color:#38d07a;">Відкритий код ↗</a>
+        <a href="https://github.com/DVD345/student-hub" target="_blank" rel="noopener" style="color:#38d07a;">Відкритий код <i class="ic-arrow-up-right"></i></a>
       </p>
       <div class="login-patreon-inline">
         <p>Подобається сайт? Підтримайте розробку — бонусом отримаєте вихідний код тг-бота з розкладом</p>
-        <a href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener">💛 Підписатися на Patreon</a>
+        <a href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener">Підписатися на Patreon</a>
       </div>
     </div>
   </div>
@@ -187,39 +187,39 @@ function _loadKaTeX() {
     <div class="sidebar-header">
       <img class="ico" src="icons/favicon-192.png" width="34" height="34" alt="">
       <h1>Student<span>Hub</span></h1>
-      <button class="close-sidebar" onclick="closeSidebar()">✕</button>
+      <button class="close-sidebar" onclick="closeSidebar()" aria-label="Закрити"><i class="ic-x"></i></button>
     </div>
     <div class="group-pill" id="gpill">Група: —</div>
     <div class="nav" id="nav">
       <div class="nav-section">Навчання</div>
-      <div class="nav-item active" onclick="go('dashboard')"><span class="ni">🏠</span>Головна</div>
-      <div class="nav-item" onclick="go('deadlines')"><span class="ni">⏰</span>Дедлайни</div>
-      <div class="nav-item" onclick="go('courses')"><span class="ni">📚</span>Курси</div>
-      <div class="nav-item" onclick="go('grades')"><span class="ni">🎓</span>Оцінки</div>
-      <div class="nav-item" onclick="go('calendar')"><span class="ni">📅</span>Календар</div>
-      <div class="nav-item" onclick="go('assistant')"><span class="ni">🤖</span>Асистент</div>
+      <div class="nav-item active" onclick="go('dashboard')"><span class="ni"><i class="ic-house"></i></span>Головна</div>
+      <div class="nav-item" onclick="go('deadlines')"><span class="ni"><i class="ic-alarm-clock"></i></span>Дедлайни</div>
+      <div class="nav-item" onclick="go('courses')"><span class="ni"><i class="ic-book-open"></i></span>Курси</div>
+      <div class="nav-item" onclick="go('grades')"><span class="ni"><i class="ic-graduation-cap"></i></span>Оцінки</div>
+      <div class="nav-item" onclick="go('calendar')"><span class="ni"><i class="ic-calendar-days"></i></span>Календар</div>
+      <div class="nav-item" onclick="go('assistant')"><span class="ni"><i class="ic-bot"></i></span>Асистент</div>
       <div class="nav-section">Група</div>
-      <div class="nav-item" onclick="go('files')"><span class="ni">📁</span>Файли</div>
-      <div class="nav-item" onclick="go('materials')"><span class="ni">📝</span>Матеріали</div>
-      <div class="nav-item" onclick="go('notes')"><span class="ni">✍️</span>Нотатки</div>
-      <div class="nav-item" onclick="go('chat')"><span class="ni">💬</span>Чати<span class="nav-badge" id="chat-badge" style="display:none">0</span></div>
+      <div class="nav-item" onclick="go('files')"><span class="ni"><i class="ic-folder"></i></span>Файли</div>
+      <div class="nav-item" onclick="go('materials')"><span class="ni"><i class="ic-file-text"></i></span>Матеріали</div>
+      <div class="nav-item" onclick="go('notes')"><span class="ni"><i class="ic-notebook-pen"></i></span>Нотатки</div>
+      <div class="nav-item" onclick="go('chat')"><span class="ni"><i class="ic-message-circle"></i></span>Чати<span class="nav-badge" id="chat-badge" style="display:none">0</span></div>
       <div class="nav-section" id="admin-section" style="display:none">Адміністрування</div>
-      <div class="nav-item" id="nav-admin" onclick="go('admin')" style="display:none"><span class="ni">⚙️</span>Адмін-панель</div>
+      <div class="nav-item" id="nav-admin" onclick="go('admin')" style="display:none"><span class="ni"><i class="ic-settings"></i></span>Адмін-панель</div>
     </div>
     <div class="sidebar-bottom">
       <div class="theme-picker">
         <div class="theme-picker-head">
-          <div class="theme-picker-label">🎨 Тема</div>
+          <div class="theme-picker-label">Тема</div>
           <label class="neon-toggle" title="Світіння в кольорі теми"><input type="checkbox" id="neon-toggle" onchange="setNeon(this.checked)">Неон</label>
         </div>
         <div class="theme-swatches" id="theme-swatches">
           <span class="floating-slider theme-slider" id="theme-slider"></span>
-          <button class="theme-swatch active" data-theme="dark"    style="background:linear-gradient(135deg,#0d0d1a,#141420)" title="Dark"      onclick="setTheme('dark')"     ><span class="sw-label">Dark</span></button>
-          <button class="theme-swatch"        data-theme="light"   style="background:linear-gradient(135deg,#f0f1f8,#e4e5f0)" title="Light"     onclick="setTheme('light')"    ><span class="sw-label">Light</span></button>
-          <button class="theme-swatch"        data-theme="midnight"style="background:linear-gradient(135deg,#080820,#a57fff44)" title="Midnight" onclick="setTheme('midnight')" ><span class="sw-label">Midnight</span></button>
-          <button class="theme-swatch"        data-theme="violet"  style="background:linear-gradient(135deg,#1a0b33,#b66bff 60%,#4d7dff)" title="Violet"   onclick="setTheme('violet')"  ><span class="sw-label">Violet</span></button>
-          <button class="theme-swatch"        data-theme="forest"  style="background:linear-gradient(135deg,#0a1a0d,#4ade8044)" title="Forest"   onclick="setTheme('forest')"  ><span class="sw-label">Forest</span></button>
-          <button class="theme-swatch" id="custom-swatch" data-theme="custom" title="Своя тема" onclick="openCustomTheme()"><span style="font-size:16px;">🎨</span><span class="sw-label">Своя</span></button>
+          <button class="theme-swatch active" data-theme="dark"    style="background:linear-gradient(135deg,#0d0d1a,#141420)" title="Темна"     onclick="setTheme('dark')"     ><span class="sw-label">Темна</span></button>
+          <button class="theme-swatch"        data-theme="light"   style="background:linear-gradient(135deg,#f0f1f8,#e4e5f0)" title="Світла"    onclick="setTheme('light')"    ><span class="sw-label">Світла</span></button>
+          <button class="theme-swatch"        data-theme="midnight"style="background:linear-gradient(135deg,#080820,#a57fff44)" title="Північ" onclick="setTheme('midnight')" ><span class="sw-label">Північ</span></button>
+          <button class="theme-swatch"        data-theme="violet"  style="background:linear-gradient(135deg,#1a0b33,#b66bff 60%,#4d7dff)" title="Фіолетова"   onclick="setTheme('violet')"  ><span class="sw-label">Фіолетова</span></button>
+          <button class="theme-swatch"        data-theme="forest"  style="background:linear-gradient(135deg,#0a1a0d,#4ade8044)" title="Ліс"   onclick="setTheme('forest')"  ><span class="sw-label">Ліс</span></button>
+          <button class="theme-swatch" id="custom-swatch" data-theme="custom" title="Своя тема" onclick="openCustomTheme()"><span style="font-size:16px;"><i class="ic-palette"></i></span><span class="sw-label">Своя</span></button>
         </div>
       </div>
       <div class="user-card">
@@ -228,7 +228,7 @@ function _loadKaTeX() {
           <div class="user-name" id="uname">...</div>
           <div class="user-role-badge" id="urole">Студент</div>
         </div>
-        <button class="icon-btn" onclick="doLogout()">↩</button>
+        <button class="icon-btn" onclick="doLogout()" title="Вийти" aria-label="Вийти"><i class="ic-log-out"></i></button>
       </div>
     </div>
   </nav>
@@ -236,14 +236,12 @@ function _loadKaTeX() {
 
   <div class="main">
     <div class="topbar" id="topbar">
-      <button class="topbar-menu" id="topbar-back" onclick="topbarBack()" style="display:none">←</button>
-      <button class="topbar-menu" id="topbar-hamburger" onclick="openSidebar()">☰</button>
-      <h2 id="topbar-title">Головна</h2>
-      <span id="build-badge" style="font-size:9px;color:var(--text2);opacity:.5;margin-right:auto;"></span>
-      <script>document.getElementById('build-badge').textContent = 'v' + APP_BUILD;</script>
-      <button class="icon-btn" onclick="openGlobalSearch()" title="Пошук (Ctrl+K)" style="font-size:16px;">🔍</button>
-      <button class="icon-btn" id="theme-btn-top" onclick="toggleTheme()">🌙</button>
-      <button class="icon-btn" id="bell-btn" onclick="go('notifications')" style="position:relative">🔔<span id="bell-count" style="display:none;position:absolute;top:-2px;right:-2px;background:var(--accent2);color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:10px;min-width:14px;text-align:center"></span></button>
+      <button class="topbar-menu" id="topbar-back" onclick="topbarBack()" style="display:none" aria-label="Назад"><i class="ic-chevron-left"></i></button>
+      <button class="topbar-menu" id="topbar-hamburger" onclick="openSidebar()" aria-label="Меню"><i class="ic-menu"></i></button>
+      <h2 id="topbar-title" style="margin-right:auto">Головна</h2>
+      <button class="icon-btn" onclick="openGlobalSearch()" title="Пошук (Ctrl+K)" style="font-size:16px;"><i class="ic-search"></i></button>
+      <button class="icon-btn" id="theme-btn-top" onclick="toggleTheme()"><i class="ic-moon"></i></button>
+      <button class="icon-btn" id="bell-btn" onclick="go('notifications')" style="position:relative"><i class="ic-bell"></i><span id="bell-count" style="display:none;position:absolute;top:-2px;right:-2px;background:var(--accent2);color:#fff;font-size:11px;font-weight:700;padding:1px 4px;border-radius:10px;min-width:14px;text-align:center"></span></button>
       <button class="guest-topbar-btn" id="guest-login-btn" onclick="doLogout()" style="display:none;">Увійти</button>
     </div>
 
@@ -251,20 +249,20 @@ function _loadKaTeX() {
       <div class="bottom-nav-inner">
         <span class="floating-slider bnav-slider" id="bnav-slider"></span>
         <button class="bnav-item active" id="bn-dashboard" onclick="go('dashboard');setBnav('dashboard')">
-          <span class="bnav-ico">🏠</span><span>Головна</span>
+          <span class="bnav-ico"><i class="ic-house"></i></span><span>Головна</span>
         </button>
         <button class="bnav-item" id="bn-deadlines" onclick="go('deadlines');setBnav('deadlines')">
-          <span class="bnav-ico">⏰</span><span>Дедлайни</span>
+          <span class="bnav-ico"><i class="ic-alarm-clock"></i></span><span>Дедлайни</span>
         </button>
         <button class="bnav-item" id="bn-courses" onclick="go('courses');setBnav('courses')">
-          <span class="bnav-ico">📚</span><span>Курси</span>
+          <span class="bnav-ico"><i class="ic-book-open"></i></span><span>Курси</span>
         </button>
         <button class="bnav-item" id="bn-chat" onclick="go('chat');setBnav('chat')" style="position:relative">
-          <span class="bnav-ico">💬</span><span>Чат</span>
+          <span class="bnav-ico"><i class="ic-message-circle"></i></span><span>Чат</span>
           <span class="bnav-badge" id="bnav-chat-badge" style="display:none">0</span>
         </button>
         <button class="bnav-item" id="bn-more" onclick="openSidebar()">
-          <span class="bnav-ico">☰</span><span>Меню</span>
+          <span class="bnav-ico"><i class="ic-menu"></i></span><span>Меню</span>
         </button>
       </div>
     </nav>
@@ -277,24 +275,12 @@ function _loadKaTeX() {
           <div class="dash-hero">
             <div class="dash-hero-main">
               <div class="dash-hero-copy">
-              <div class="dash-hero-kicker">StudentHub</div>
-              <h2>Добрий день! 👋</h2>
+              <h2>Добрий день!</h2>
               <p id="dash-sub-home">Завантаження...</p>
-              <div class="dash-hero-meta">
+              </div>
+              <div class="dash-hero-side">
                 <div class="sync-badge" data-moodle-status="online" title="Moodle: онлайн"><div class="sync-dot"></div><span class="sync-text">Moodle</span></div>
-                <button class="btn social-btn" style="--social-open-width:112px;" onclick="syncMoodle(true)" title="Оновити"><span class="social-ico">🔄</span><span class="social-label">Оновити</span></button>
-                <a class="btn social-btn support" style="--social-open-width:106px;" href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener" title="Patreon"><span class="social-ico">★</span><span class="social-label">Patreon</span></a>
-                <a class="btn social-btn code" style="--social-open-width:96px;" href="https://github.com/DVD345/student-hub" target="_blank" rel="noopener" title="GitHub"><span class="social-ico">GH</span><span class="social-label">GitHub</span></a>
-              </div>
-              </div>
-              <div class="dash-font-card">
-                <div class="dash-font-card-title">Розмір шрифту</div>
-                <div class="dash-font-card-sub">Змініть розмір тексту на всьому сайті, щоб інтерфейс було зручніше читати.</div>
-                <div class="dash-font-actions">
-                  <button class="btn" onclick="adjustUiFontScale(-1)" title="Менший шрифт">−</button>
-                  <button class="btn" onclick="resetUiFontScale()" title="Стандартний шрифт">⟲</button>
-                  <button class="btn" onclick="adjustUiFontScale(1)" title="Більший шрифт">+</button>
-                </div>
+                <button class="btn btn-ico" onclick="syncMoodle(true)" title="Оновити дані з Moodle" aria-label="Оновити"><i class="ic-refresh-cw"></i></button>
               </div>
             </div>
           </div>
@@ -303,9 +289,8 @@ function _loadKaTeX() {
                 <div class="dash-panel-head">
                   <div>
                     <div class="dash-panel-title">Найближчі дедлайни</div>
-                    <div class="dash-panel-sub">Те, що варто тримати під рукою прямо зараз</div>
                   </div>
-                  <button class="widget-link" onclick="go('deadlines');setBnav('deadlines')">Всі →</button>
+                  <button class="widget-link" onclick="go('deadlines');setBnav('deadlines')">Всі</button>
                 </div>
                 <div id="dash-dl-home"><div class="loading"><div class="spinner"></div>Завантаження...</div></div>
               </div>
@@ -315,10 +300,9 @@ function _loadKaTeX() {
               <div class="dash-panel">
                 <div class="dash-panel-head">
                   <div>
-                    <div class="dash-panel-title">Міні-календар</div>
-                    <div class="dash-panel-sub">Поточний місяць і активні дати</div>
+                    <div class="dash-panel-title">Календар</div>
                   </div>
-                  <button class="widget-link" onclick="go('calendar')">Відкрити →</button>
+                  <button class="widget-link" onclick="go('calendar')">Відкрити</button>
                 </div>
                 <div id="dash-mini-cal"></div>
               </div>
@@ -331,8 +315,8 @@ function _loadKaTeX() {
                 </div>
                 <div class="dash-theme-card dash-theme-card-side">
                   <div class="dash-theme-title">Підтримайте StudentHub</div>
-                  <div class="dash-theme-text">Подобається сайт? Підтримайте його розвиток на Patreon — це допомагає тримати проєкт живим.</div>
-                  <a class="widget-link" style="align-self:flex-start;" href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener">★ Підтримати на Patreon →</a>
+                  <div class="dash-theme-text">Сайт безкоштовний. Підтримати його розвиток можна на Patreon.</div>
+                  <a class="widget-link" style="align-self:flex-start;" href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener">Підтримати</a>
                 </div>
                 <div class="dash-theme-card dash-theme-card-side" id="online-card" style="display:none;">
                   <div class="dash-theme-title">Хто зараз онлайн <span id="online-count" class="online-count">0</span></div>
@@ -342,53 +326,53 @@ function _loadKaTeX() {
             </div>
         </div>
         <div class="page-header">
-          <h2>Добрий день! 👋</h2>
+          <h2>Добрий день!</h2>
           <p id="dash-sub">Завантаження...</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
           <div class="sync-badge" data-moodle-status="online" title="Moodle: онлайн"><div class="sync-dot"></div><span class="sync-text">Moodle</span></div>
-          <button class="btn social-btn" style="--social-open-width:112px;" onclick="syncMoodle(true)" title="Оновити"><span class="social-ico">🔄</span><span class="social-label">Оновити</span></button>
+          <button class="btn social-btn" style="--social-open-width:112px;" onclick="syncMoodle(true)" title="Оновити"><span class="social-ico"><i class="ic-refresh-cw"></i></span><span class="social-label">Оновити</span></button>
           <a class="btn social-btn support" style="--social-open-width:106px;" href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener" title="Patreon"><span class="social-ico">★</span><span class="social-label">Patreon</span></a>
           <a class="btn social-btn code" style="--social-open-width:96px;" href="https://github.com/DVD345/student-hub" target="_blank" rel="noopener" title="GitHub"><span class="social-ico">GH</span><span class="social-label">GitHub</span></a>
         </div>
         <div class="stats-grid">
-          <div class="stat-card"><div class="stat-ico si-y">📚</div><div><div class="stat-val" id="s-courses">—</div><div class="stat-lbl">Курсів</div></div></div>
-          <div class="stat-card"><div class="stat-ico si-r">⏰</div><div><div class="stat-val" id="s-urgent">—</div><div class="stat-lbl">Терміново</div></div></div>
-          <div class="stat-card"><div class="stat-ico si-g">✅</div><div><div class="stat-val" id="s-done">—</div><div class="stat-lbl">Минуло</div></div></div>
-          <div class="stat-card"><div class="stat-ico si-b">📁</div><div><div class="stat-val" id="s-files">—</div><div class="stat-lbl">Файлів</div></div></div>
+          <div class="stat-card"><div class="stat-ico si-y"><i class="ic-book-open"></i></div><div><div class="stat-val" id="s-courses">—</div><div class="stat-lbl">Курсів</div></div></div>
+          <div class="stat-card"><div class="stat-ico si-r"><i class="ic-alarm-clock"></i></div><div><div class="stat-val" id="s-urgent">—</div><div class="stat-lbl">Терміново</div></div></div>
+          <div class="stat-card"><div class="stat-ico si-g"><i class="ic-circle-check"></i></div><div><div class="stat-val" id="s-done">—</div><div class="stat-lbl">Минуло</div></div></div>
+          <div class="stat-card"><div class="stat-ico si-b"><i class="ic-folder"></i></div><div><div class="stat-val" id="s-files">—</div><div class="stat-lbl">Файлів</div></div></div>
         </div>
 
         <!-- WIDGETS -->
         <div class="dash-widgets">
           <div class="widget">
             <div class="widget-header">
-              <span class="widget-icon">⏰</span>
+              <span class="widget-icon"><i class="ic-alarm-clock"></i></span>
               <span class="widget-title">Сьогодні</span>
-              <button class="widget-link" onclick="go('deadlines');setBnav('deadlines')">Всі →</button>
+              <button class="widget-link" onclick="go('deadlines');setBnav('deadlines')">Всі</button>
             </div>
             <div class="widget-body" id="w-today"></div>
           </div>
           <div class="widget">
             <div class="widget-header">
-              <span class="widget-icon">📅</span>
+              <span class="widget-icon"><i class="ic-calendar-days"></i></span>
               <span class="widget-title">Цього тижня</span>
-              <button class="widget-link" onclick="go('deadlines');setBnav('deadlines')">Всі →</button>
+              <button class="widget-link" onclick="go('deadlines');setBnav('deadlines')">Всі</button>
             </div>
             <div class="widget-body" id="w-week"></div>
           </div>
           <div class="widget">
             <div class="widget-header">
-              <span class="widget-icon">✍️</span>
+              <span class="widget-icon"><i class="ic-notebook-pen"></i></span>
               <span class="widget-title">Останні нотатки</span>
-              <button class="widget-link" onclick="go('notes')">Всі →</button>
+              <button class="widget-link" onclick="go('notes')">Всі</button>
             </div>
             <div class="widget-body" id="w-notes"></div>
           </div>
           <div class="widget">
             <div class="widget-header">
-              <span class="widget-icon">📁</span>
+              <span class="widget-icon"><i class="ic-folder"></i></span>
               <span class="widget-title">Нові файли</span>
-              <button class="widget-link" onclick="go('files')">Всі →</button>
+              <button class="widget-link" onclick="go('files')">Всі</button>
             </div>
             <div class="widget-body" id="w-files"></div>
           </div>
@@ -401,10 +385,10 @@ function _loadKaTeX() {
       <!-- DEADLINES -->
       <div class="page" id="page-deadlines">
         <div class="dl-width-resizer" id="dl-width-resizer" aria-hidden="true"></div>
-        <div class="page-header"><h2>⏰ Дедлайни</h2><p>З Moodle — натисніть щоб відкрити завдання</p></div>
+        <div class="page-header"><h2>Дедлайни</h2><p>Завдання й тести з Moodle</p></div>
         <div id="dl-acad"></div>
         <div class="toolbar">
-          <input class="tb-input" id="dl-q" placeholder="🔍 Пошук...">
+          <input class="tb-input" id="dl-q" placeholder="Пошук…">
           <select class="tb-select" id="dl-f" onchange="applyDlFilter()">
             <option value="all">Всі</option>
             <option value="active" selected>Активні</option>
@@ -418,13 +402,13 @@ function _loadKaTeX() {
             <button class="btn" onclick="adjustDeadlinesWidth(-80)" title="Вужче">−</button>
             <button class="btn" onclick="resetDeadlinesWidth()" title="Стандартна ширина">Стандарт</button>
             <button class="btn" onclick="adjustDeadlinesWidth(80)" title="Ширше">+</button>
-            <button class="btn" onclick="showNoDlModal()" title="Завдання без дедлайну" style="font-size:11px;">📋 Без дедлайну</button>
-            <button class="btn" onclick="toggleDlSettings()" title="Налаштування кольорів">🎨</button>
-            <button class="btn a" onclick="syncMoodle(true)">🔄</button>
+            <button class="btn" onclick="showNoDlModal()" title="Завдання без дедлайну" style="font-size:11px;">Без дедлайну</button>
+            <button class="btn" onclick="toggleDlSettings()" title="Налаштування кольорів"><i class="ic-palette"></i></button>
+            <button class="btn btn-ico" onclick="syncMoodle(true)" title="Оновити" aria-label="Оновити"><i class="ic-refresh-cw"></i></button>
           </div>
         </div>
         <div id="dl-settings" style="display:none;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:14px;animation:fadeUp .2s ease;">
-          <div style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:12px;">🎨 Налаштування кольорів</div>
+          <div style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:12px;">Налаштування кольорів</div>
           <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
               <span style="width:11px;height:11px;border-radius:50%;background:var(--accent2);flex-shrink:0;box-shadow:0 0 6px rgba(224,80,80,.5);"></span>
@@ -439,22 +423,22 @@ function _loadKaTeX() {
               днів
             </label>
           </div>
-          <div style="font-size:11px;color:var(--text2);margin-top:8px;">💾 Зберігається автоматично</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:8px;">Зберігається автоматично</div>
         </div>
         <div id="dl-list"><div class="loading"><div class="spinner"></div>Завантаження...</div></div>
       </div>
 
       <!-- COURSES -->
       <div class="page" id="page-courses">
-        <div class="page-header"><h2>📚 Курси</h2><p>З Moodle — натисніть щоб відкрити</p></div>
+        <div class="page-header"><h2>Курси</h2><p>Твої курси з Moodle</p></div>
         <div class="toolbar">
-          <input class="tb-input" id="c-q" placeholder="🔍 Пошук курсу...">
+          <input class="tb-input" id="c-q" placeholder="Пошук курсу…">
           <button class="ftab on" id="cs-n" onclick="setCS('name')">А-Я</button>
           <button class="ftab" id="cs-num" onclick="setCS('num')">#</button>
           <div class="tb-right" style="display:flex;gap:4px;">
-            <button class="vbtn" id="vcfg" onclick="openCoursesSettings()" title="Налаштування курсів">⚙</button>
-            <button class="vbtn on" id="vg" onclick="setCV('grid')" title="Картки">⊞</button>
-            <button class="vbtn" id="vl" onclick="setCV('list')" title="Список">☰</button>
+            <button class="vbtn" id="vcfg" onclick="openCoursesSettings()" title="Налаштування курсів"><i class="ic-settings"></i></button>
+            <button class="vbtn on" id="vg" onclick="setCV('grid')" title="Картки"><i class="ic-layout-grid"></i></button>
+            <button class="vbtn" id="vl" onclick="setCV('list')" title="Список"><i class="ic-list"></i></button>
           </div>
         </div>
         <div id="courses-list"><div class="loading"><div class="spinner"></div>Завантаження...</div></div>
@@ -463,20 +447,20 @@ function _loadKaTeX() {
 
       <!-- GRADES -->
       <div class="page" id="page-grades">
-        <div class="page-header"><h2>🎓 Оцінки</h2><p>Офіційний журнал UniHub · правки вручну зберігаються</p></div>
+        <div class="page-header"><h2>Оцінки</h2><p>Офіційний журнал UniHub · правки вручну зберігаються</p></div>
         <div id="unihub-grades"></div>
         <div class="toolbar">
-          <input class="tb-input" id="gr-q" placeholder="🔍 Пошук предмету..." oninput="renderGradesTable()">
+          <input class="tb-input" id="gr-q" placeholder="Пошук предмету…" oninput="renderGradesTable()">
           <div class="tb-right">
-            <button class="btn" onclick="openRatingCalc()">🧮 Рейтинг</button>
-            <button class="btn" id="gr-select-toggle-btn" onclick="grToggleSelectMode()">☑️ Виділити</button>
+            <button class="btn" onclick="openRatingCalc()"><i class="ic-calculator"></i> Рейтинг</button>
+            <button class="btn" id="gr-select-toggle-btn" onclick="grToggleSelectMode()">Виділити</button>
             <button class="btn" onclick="openGrAdd()">＋ Предмет</button>
-            <button class="btn a" onclick="loadGrades(true)">🔄</button>
+            <button class="btn btn-ico" onclick="loadGrades(true)" title="Оновити" aria-label="Оновити"><i class="ic-refresh-cw"></i></button>
           </div>
         </div>
         <div id="gr-select-bar" style="display:none;align-items:center;gap:8px;margin-bottom:10px;">
           <span id="gr-select-count" style="font-size:12px;color:var(--text2);">Виділено: 0</span>
-          <button class="btn d" onclick="grDeleteSelected()">🗑 Видалити виділені</button>
+          <button class="btn d" onclick="grDeleteSelected()"><i class="ic-trash-2"></i> Видалити виділені</button>
           <button class="btn" onclick="grToggleSelectMode()">Скасувати</button>
         </div>
 
@@ -500,24 +484,24 @@ function _loadKaTeX() {
       </div>
       <!-- FILES -->
       <div class="page" id="page-files">
-        <div class="page-header"><h2>📁 Файли</h2><p id="files-lbl">Спільні файли вашої групи</p></div>
+        <div class="page-header"><h2>Файли</h2><p id="files-lbl">Спільні файли вашої групи</p></div>
         <div class="upload-zone" id="uz" onclick="document.getElementById('file-input').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
-          <div class="ui">📤</div>
+          <div class="ui"><i class="ic-upload"></i></div>
           <p><strong>Натисніть або перетягніть</strong></p>
-          <p style="font-size:10px;margin-top:2px;">до 700КБ • більші файли — через Google Drive у Матеріали</p>
+          <p style="font-size:11px;margin-top:2px;">до 700КБ • більші файли — через Google Drive у Матеріали</p>
         </div>
         <input type="file" id="file-input" multiple onchange="handleFileSelect(this)">
         <div class="file-search-row">
-          <input class="tb-input" id="files-search-inp" placeholder="🔍 Пошук файлу..." style="flex:1;max-width:260px;">
+          <input class="tb-input" id="files-search-inp" placeholder="Пошук файлу…" style="flex:1;max-width:260px;">
         </div>
         <div id="files-list"><div class="loading"><div class="spinner"></div>Завантаження...</div></div>
       </div>
 
       <!-- MATERIALS -->
       <div class="page" id="page-materials">
-        <div class="page-header"><h2>📝 Матеріали</h2><p id="mats-lbl">Конспекти та посилання групи</p></div>
+        <div class="page-header"><h2>Матеріали</h2><p id="mats-lbl">Конспекти та посилання групи</p></div>
         <div class="toolbar">
-          <input class="tb-input" id="mats-search-inp" placeholder="🔍 Пошук...">
+          <input class="tb-input" id="mats-search-inp" placeholder="Пошук…">
           <div class="tb-right"><button class="btn a" onclick="showModal('add-mat')">+ Додати</button></div>
         </div>
         <div id="mats-list"><div class="loading"><div class="spinner"></div>Завантаження...</div></div>
@@ -525,23 +509,23 @@ function _loadKaTeX() {
 
       <!-- CHAT -->
       <div class="page" id="page-chat">
-        <div class="page-header"><h2>💬 Чати</h2><p>Спілкуйтесь з групою та університетом</p></div>
+        <div class="page-header"><h2>Чати</h2><p>Спілкуйтесь з групою та університетом</p></div>
         <div class="chat-wrap">
           <div class="chat-sidebar" id="chat-rooms"></div>
           <div class="chat-main">
-            <div class="chat-header" id="chat-room-title" style="display:flex;align-items:center;justify-content:space-between;">Оберіть кімнату<span id="chat-online-count" style="display:none;font-size:10px;font-weight:500;color:#4caf50;padding:2px 8px;background:rgba(76,175,80,.1);border-radius:10px;border:1px solid rgba(76,175,80,.2);">0 онлайн</span></div>
+            <div class="chat-header" id="chat-room-title" style="display:flex;align-items:center;justify-content:space-between;">Оберіть кімнату<span id="chat-online-count" style="display:none;font-size:11px;font-weight:500;color:#4caf50;padding:2px 8px;background:rgba(76,175,80,.1);border-radius:10px;border:1px solid rgba(76,175,80,.2);">0 онлайн</span></div>
             <div class="pinned-bar" id="pinned-bar" style="display:none" onclick="scrollToPinned()">
-              <span class="pinned-bar-icon">📌</span>
+              <span class="pinned-bar-icon"><i class="ic-pin"></i></span>
               <span class="pinned-bar-label">Закріплено</span>
               <span class="pinned-bar-text"></span>
               <button class="pinned-bar-close" onclick="event.stopPropagation();unpinMessage()" title="Відкріпити">✕</button>
             </div>
-            <div class="chat-messages" id="chat-msgs"><div class="empty"><div class="emo">💬</div><p>Оберіть чат зліва</p></div></div>
+            <div class="chat-messages" id="chat-msgs"><div class="empty"><div class="emo"><i class="ic-message-circle"></i></div><p>Оберіть чат зліва</p></div></div>
             <div id="chat-typing-indicator" style="display:none;padding:2px 14px;font-size:11px;color:var(--text2);font-style:italic;"></div>
             <div class="chat-input-wrap" style="flex-direction:column;gap:6px;padding:10px;">
               <div id="reply-bar" style="display:none;align-items:center;gap:8px;padding:5px 10px;background:var(--bg3);border-radius:8px;border-left:3px solid var(--accent);font-size:11px;">
                 <div style="flex:1;overflow:hidden;">
-                  <div id="reply-bar-author" style="font-weight:700;color:var(--accent);font-size:10px;"></div>
+                  <div id="reply-bar-author" style="font-weight:700;color:var(--accent);font-size:11px;"></div>
                   <div id="reply-bar-text" style="color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
                 </div>
                 <button onclick="_cancelReply()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:16px;line-height:1;flex-shrink:0;">✕</button>
@@ -551,9 +535,9 @@ function _loadKaTeX() {
                 <button onclick="clearChatFile()" style="background:none;border:none;color:var(--accent2);cursor:pointer;font-size:16px;line-height:1;flex-shrink:0;">✕</button>
               </div>
               <div style="display:flex;gap:6px;align-items:flex-end;">
-                <button onclick="document.getElementById('chat-file-input').click()" title="Додати файл/фото" style="width:38px;height:38px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);font-size:18px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">📎</button>
-                <textarea class="chat-input" id="chat-inp" placeholder="Напишіть повідомлення..." rows="1" onkeydown="chatKey(event)" onpaste="handleChatPaste(event)" oninput="chatInputHandler(event)" onfocus="_setChatKeyboardOpen(true)" onblur="_setChatKeyboardOpen(false)" autocomplete="off" style="flex:1;"></textarea>
-                <button class="btn a" onclick="sendMsg()" style="height:38px;padding:0 14px;flex-shrink:0;">→</button>
+                <button onclick="document.getElementById('chat-file-input').click()" title="Додати файл/фото" style="width:38px;height:38px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);font-size:18px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;"><i class="ic-paperclip"></i></button>
+                <textarea class="chat-input" id="chat-inp" placeholder="Напишіть повідомлення…" rows="1" onkeydown="chatKey(event)" onpaste="handleChatPaste(event)" oninput="chatInputHandler(event)" onfocus="_setChatKeyboardOpen(true)" onblur="_setChatKeyboardOpen(false)" autocomplete="off" style="flex:1;"></textarea>
+                <button class="btn a" onclick="sendMsg()" style="height:38px;width:42px;padding:0;flex-shrink:0;" title="Надіслати" aria-label="Надіслати"><i class="ic-send-horizontal"></i></button>
               </div>
               <input type="file" id="chat-file-input" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip" style="display:none" onchange="handleChatFile(this)">
             </div>
@@ -570,18 +554,18 @@ function _loadKaTeX() {
             </div>
             <button class="chat-user-close" onclick="closeChatUserModal()">✕</button>
           </div>
-          <input id="chat-user-search" class="tb-input chat-user-search" placeholder="🔍 Пошук користувача..." oninput="filterChatUserList(this.value)">
+          <input id="chat-user-search" class="tb-input chat-user-search" placeholder="Пошук користувача…" oninput="filterChatUserList(this.value)">
           <div id="chat-user-list" class="chat-user-list"><div class="loading"><div class="spinner"></div>Завантаження...</div></div>
         </div>
       </div>
 
       <!-- CALENDAR -->
       <div class="page" id="page-calendar">
-        <div class="page-header"><h2>📅 Календар</h2><p>Дедлайни та власні нотатки по днях</p></div>
+        <div class="page-header"><h2>Календар</h2><p>Дедлайни та власні нотатки по днях</p></div>
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
-          <button class="btn" onclick="calPrev()">← Назад</button>
+          <button class="btn" onclick="calPrev()"><i class="ic-chevron-left"></i> Назад</button>
           <div id="cal-title" style="font-size:15px;font-weight:700;flex:1;text-align:center;min-width:140px;"></div>
-          <button class="btn" onclick="calNext()">Вперед →</button>
+          <button class="btn" onclick="calNext()">Вперед <i class="ic-chevron-right"></i></button>
           <button class="btn a" onclick="calToday()">Сьогодні</button>
         </div>
         <div id="cal-grid"></div>
@@ -595,16 +579,16 @@ function _loadKaTeX() {
             </div>
             <div id="cal-notes-list-existing"></div>
             <div id="cal-note-form">
-              <div style="font-size:10px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;" id="cal-note-form-label">➕ Нова нотатка</div>
+              <div style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;" id="cal-note-form-label">Нова нотатка</div>
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                <label style="font-size:11px;color:var(--text2);flex-shrink:0;">⏰ Час:</label>
+                <label style="font-size:11px;color:var(--text2);flex-shrink:0;">Час:</label>
                 <input type="time" id="cal-note-time" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--text);font-family:'Inter',sans-serif;font-size:14px;outline:none;width:126px;">
               </div>
-              <textarea id="cal-note-inp" placeholder="Нотатка для цього дня..." style="width:100%;min-height:80px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 13px;color:var(--text);font-family:'Inter',sans-serif;font-size:14px;resize:vertical;outline:none;line-height:1.6;"></textarea>
+              <textarea id="cal-note-inp" placeholder="Нотатка для цього дня…" style="width:100%;min-height:80px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 13px;color:var(--text);font-family:'Inter',sans-serif;font-size:14px;resize:vertical;outline:none;line-height:1.6;"></textarea>
               <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end;flex-wrap:wrap;">
                 <button class="btn" onclick="newCalNote()" id="cal-note-new-btn" style="display:none;">+ Нова</button>
-                <button class="btn" onclick="deleteCalNote()" id="cal-note-del" style="color:var(--accent2);display:none;">🗑 Видалити</button>
-                <button class="btn a" onclick="saveCalNote()">💾 Зберегти</button>
+                <button class="btn" onclick="deleteCalNote()" id="cal-note-del" style="color:var(--accent2);display:none;"><i class="ic-trash-2"></i> Видалити</button>
+                <button class="btn a" onclick="saveCalNote()">Зберегти</button>
               </div>
             </div>
           </div>
@@ -613,20 +597,20 @@ function _loadKaTeX() {
 
       <!-- NOTES -->
       <div class="page" id="page-notes">
-        <div class="page-header"><h2>✍️ Нотатки</h2></div>
+        <div class="page-header"><h2>Нотатки</h2></div>
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">
           <button class="btn a" onclick="showNewNote()">+ Нова нотатка</button>
-          <input class="tb-input" id="notes-search-inp" placeholder="🔍 Пошук..." style="flex:1;max-width:260px;">
+          <input class="tb-input" id="notes-search-inp" placeholder="Пошук…" style="flex:1;max-width:260px;">
         </div>
         <div id="notes-container" style="display:flex;gap:14px;flex-wrap:wrap;"></div>
       </div>
 
       <!-- ASSISTANT -->
       <div class="page" id="page-assistant">
-        <div class="page-header"><h2>🤖 Асистент</h2><p>AI-помічник для навчання — безкоштовно</p><button class="btn ai-new" type="button" onclick="aiNewChat()">Новий чат</button></div>
+        <div class="page-header"><h2>Асистент</h2><p>Пояснює теми, розв'язує задачі, читає документи</p><button class="btn ai-new" type="button" onclick="aiNewChat()">Новий чат</button></div>
         <div style="display:flex;flex-direction:column;height:calc(100vh - 200px);min-height:400px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;">
           <div id="ai-msgs" style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;">
-            <div class="msg other"><div class="msg-bubble">Привіт! Я твій навчальний асистент 🎓<br>Пояснюю теми, розв'язую задачі, зокрема з фото, читаю PDF і DOCX. Бачу твій розклад, дедлайни та оцінки на сайті. Що тебе цікавить?</div></div>
+            <div class="msg other"><div class="msg-bubble">Привіт! Я твій навчальний асистент<br>Пояснюю теми, розв'язую задачі, зокрема з фото, читаю PDF і DOCX. Бачу твій розклад, дедлайни та оцінки на сайті. Що тебе цікавить?</div></div>
           </div>
           <div style="padding:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
             <div id="ai-img-preview" style="display:none;position:relative;width:64px;">
@@ -640,9 +624,9 @@ function _loadKaTeX() {
             </div>
             <div style="display:flex;gap:8px;align-items:flex-end;">
               <textarea id="ai-inp" style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;color:var(--text);font-family:'Inter',sans-serif;font-size:14px;outline:none;resize:none;min-height:46px;max-height:140px;line-height:1.5;transition:border-color .2s;" rows="2" placeholder="Запитай або встав фото (Ctrl+V)…" onkeydown="aiKey(event)" onpaste="handleAIPaste(event)"></textarea>
-              <button onclick="toggleAIWeb()" id="ai-web-btn" class="ai-web-btn" title="Пошук в інтернеті: авто">🌐</button>
-              <button onclick="document.getElementById('ai-img-input').click()" title="Прикріпити фото, PDF, DOCX або TXT" style="width:46px;height:46px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);font-size:20px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:border-color .2s;">📎</button>
-              <button onclick="sendAI()" id="ai-send" style="width:46px;height:46px;background:var(--accent);border:none;border-radius:var(--r);color:#0a0a0f;font-size:22px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:opacity .2s;font-weight:700;">➤</button>
+              <button onclick="toggleAIWeb()" id="ai-web-btn" class="ai-web-btn" title="Пошук в інтернеті: авто"><i class="ic-globe"></i></button>
+              <button onclick="document.getElementById('ai-img-input').click()" title="Прикріпити фото, PDF, DOCX або TXT" style="width:46px;height:46px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);font-size:20px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:border-color .2s;"><i class="ic-paperclip"></i></button>
+              <button onclick="sendAI()" id="ai-send" style="width:46px;height:46px;background:var(--accent);border:none;border-radius:var(--r);color:#0a0a0f;font-size:19px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:opacity .2s;" aria-label="Надіслати"><i class="ic-send-horizontal"></i></button>
             </div>
             <input type="file" id="ai-img-input" accept="image/*,.pdf,.docx,.txt" style="display:none" onchange="handleAIImg(this)">
           </div>
@@ -651,34 +635,34 @@ function _loadKaTeX() {
 
       <!-- NOTIFICATIONS -->
       <div class="page" id="page-notifications">
-        <div class="page-header"><h2>🔔 Сповіщення</h2><p>Нові файли, повідомлення та нагадування</p></div>
+        <div class="page-header"><h2>Сповіщення</h2><p>Нові файли, повідомлення та нагадування</p></div>
         <div style="display:flex;gap:8px;margin-bottom:14px;">
-          <button class="btn a" onclick="requestNotifPerms()">🔔 Увімкнути push-сповіщення</button>
+          <button class="btn a" onclick="requestNotifPerms()">Увімкнути push-сповіщення</button>
           <button class="btn" onclick="markAllRead()">✓ Всі прочитані</button>
         </div>
-        <div id="notif-list"><div class="empty"><div class="emo">🔔</div><p>Немає нових сповіщень</p></div></div>
+        <div id="notif-list"><div class="empty"><div class="emo"><i class="ic-bell"></i></div><p>Немає нових сповіщень</p></div></div>
       </div>
 
       <!-- ADMIN -->
       <div class="page" id="page-admin">
-        <div class="page-header admin-page-head"><div><h2>⚙️ Адмін-панель</h2><p>Управління групами та користувачами</p></div><button class="btn" onclick="resetAdminCardLayout()">Скинути розкладку</button></div>
+        <div class="page-header admin-page-head"><div><h2>Адмін-панель</h2><p>Управління групами та користувачами</p></div><button class="btn" onclick="resetAdminCardLayout()">Скинути розкладку</button></div>
         <div class="admin-grid">
           <div class="admin-card admin-card-groups" data-resize-key="groups">
-            <h3>🏫 Групи</h3>
+            <h3>Групи</h3>
             <div id="admin-groups-list" class="admin-list"><div class="loading"><div class="spinner"></div></div></div>
             <button class="btn a" style="width:100%;margin-top:10px;" onclick="showModal('add-group')">+ Створити групу</button>
           </div>
           <div class="admin-card admin-card-users" data-resize-key="users">
-            <h3>👥 Користувачі</h3>
-            <input class="tb-input" id="users-search" placeholder="🔍 Пошук по імені..." style="width:100%;margin-bottom:10px;max-width:100%;">
+            <h3>Користувачі</h3>
+            <input class="tb-input" id="users-search" placeholder="Пошук по імені…" style="width:100%;margin-bottom:10px;max-width:100%;">
             <div id="admin-users-list" class="admin-list admin-users-list"><div class="loading"><div class="spinner"></div></div></div>
           </div>
           <div class="admin-card admin-card-stats" data-resize-key="stats">
-            <h3>📊 Статистика</h3>
+            <h3>Статистика</h3>
             <div id="admin-stats" class="admin-stats"><div class="loading"><div class="spinner"></div></div></div>
           </div>
           <div class="admin-card admin-card-announcement" data-resize-key="announcement">
-            <h3>📢 Оголошення</h3>
+            <h3>Оголошення</h3>
             <textarea id="ann-text" class="tb-input" placeholder="Текст для всіх студентів, наприклад: сайт на технічних роботах з 14:00 до 15:00" style="width:100%;min-height:70px;resize:vertical;margin-bottom:10px;font-family:'Inter',sans-serif;"></textarea>
             <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);margin-bottom:10px;">
               Показувати:
@@ -698,13 +682,13 @@ function _loadKaTeX() {
             <div id="ann-status" style="font-size:11px;color:var(--text2);margin-top:8px;"></div>
           </div>
           <div class="admin-card admin-card-auditlog" data-resize-key="auditlog">
-            <h3>🕒 Журнал дій</h3>
+            <h3>Журнал дій</h3>
             <div id="admin-audit-log" class="admin-list"><div class="loading"><div class="spinner"></div></div></div>
           </div>
         </div>
       </div>
       <div class="guest-lock" id="guest-lock">
-        <div class="guest-lock-ico" id="guest-lock-ico">🔒</div>
+        <div class="guest-lock-ico" id="guest-lock-ico"><i class="ic-lock"></i></div>
         <div class="guest-lock-title" id="guest-lock-title">Цей розділ доступний лише студентам</div>
         <p class="guest-lock-text" id="guest-lock-text">Увійдіть через Moodle, щоб побачити реальні дані.</p>
         <button class="btn-primary guest-lock-btn" onclick="doLogout()">Увійти в акаунт</button>
@@ -716,10 +700,10 @@ function _loadKaTeX() {
 <!-- MODALS -->
 <div class="modal-ov" id="modal-add-mat">
   <div class="modal">
-    <h3>📝 Додати матеріал</h3>
+    <h3>Додати матеріал</h3>
     <div class="field"><label>Назва</label><input type="text" id="mn" placeholder="Конспект по математиці"></div>
     <div class="field"><label>Предмет</label><input type="text" id="ms" placeholder="Вища математика"></div>
-    <div class="field"><label>Посилання або опис</label><input type="text" id="md" placeholder="https://drive.google.com/..."></div>
+    <div class="field"><label>Посилання або опис</label><input type="text" id="md" placeholder="https://drive.google.com/…"></div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal('add-mat')">Скасувати</button>
       <button class="btn a" onclick="addMat()">Додати</button>
@@ -729,13 +713,13 @@ function _loadKaTeX() {
 
 <div class="modal-ov" id="modal-add-group">
   <div class="modal">
-    <h3>🏫 Створити групу</h3>
+    <h3>Створити групу</h3>
     <div class="field"><label>Назва групи</label><input type="text" id="gn" placeholder="103-ОПУТ-Д24"></div>
     <div class="field"><label>Факультет</label><input type="text" id="gf" placeholder="Інформаційні технології"></div>
     <div class="field">
       <label>Курс (1-4 авто, 5-6 вручну)</label>
       <input type="number" id="gc" placeholder="1" min="1" max="6">
-      <div id="gc-hint" style="font-size:9px;color:var(--text2);margin-top:3px;"></div>
+      <div id="gc-hint" style="font-size:11px;color:var(--text2);margin-top:3px;"></div>
     </div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal('add-group')">Скасувати</button>
@@ -747,16 +731,30 @@ function _loadKaTeX() {
 <!-- PROFILE MODAL -->
 <div class="modal-ov" id="modal-profile">
   <div class="modal">
-    <h3>👤 Профіль</h3>
+    <h3>Профіль і вигляд</h3>
     <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:18px;">
       <div class="user-avatar" id="profile-avatar-preview" style="width:76px;height:76px;font-size:30px;">?</div>
       <input type="file" id="profile-avatar-input" accept="image/*" style="display:none;" onchange="handleProfileAvatarSelect(this)">
-      <button class="btn" type="button" onclick="document.getElementById('profile-avatar-input').click()">📷 Змінити аватар</button>
+      <button class="btn" type="button" onclick="document.getElementById('profile-avatar-input').click()"><i class="ic-camera"></i> Змінити аватар</button>
     </div>
     <div class="field">
       <label>Псевдонім у чаті (необов'язково)</label>
       <input type="text" id="profile-nickname" placeholder="Залиште порожнім, щоб показувалось ваше ім'я" maxlength="40">
-      <div style="font-size:10px;color:var(--text2);margin-top:5px;line-height:1.4;">Справжнє ім'я <b id="profile-real-name"></b> завжди видно в адмін-панелі і не змінюється — псевдонім лише для відображення в чаті.</div>
+      <div style="font-size:11px;color:var(--text2);margin-top:5px;line-height:1.4;">Справжнє ім'я <b id="profile-real-name"></b> завжди видно в адмін-панелі і не змінюється — псевдонім лише для відображення в чаті.</div>
+    </div>
+    <div class="field pf-row">
+      <label>Розмір тексту на сайті</label>
+      <div class="pf-size">
+        <button class="btn btn-ico" type="button" onclick="adjustUiFontScale(-1)" title="Менший" aria-label="Менший"><i class="ic-minus"></i></button>
+        <button class="btn" type="button" onclick="resetUiFontScale()">Звичайний</button>
+        <button class="btn btn-ico" type="button" onclick="adjustUiFontScale(1)" title="Більший" aria-label="Більший"><i class="ic-plus"></i></button>
+      </div>
+    </div>
+    <div class="pf-about">
+      <span>StudentHub <span id="build-badge"></span></span>
+      <a href="https://github.com/DVD345/student-hub" target="_blank" rel="noopener">Відкритий код</a>
+      <a href="https://www.patreon.com/cw/Student_Hub" target="_blank" rel="noopener">Patreon</a>
+      <script>document.getElementById('build-badge').textContent = 'v' + APP_BUILD;</script>
     </div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal('profile')">Скасувати</button>
@@ -769,15 +767,15 @@ function _loadKaTeX() {
 <div id="modal-no-dl" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:3000;align-items:flex-start;justify-content:center;padding:16px;padding-top:max(16px,env(safe-area-inset-top,16px));backdrop-filter:blur(6px);overflow-y:auto;">
   <div style="background:var(--bg2);border:1px solid var(--border);border-radius:16px;width:100%;max-width:480px;overflow:visible;box-shadow:0 24px 64px rgba(0,0,0,.5);margin:0 auto;">
     <div style="padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--bg2);z-index:1;">
-      <span style="font-size:20px;">📋</span>
+      <span style="font-size:20px;"><i class="ic-clipboard-list"></i></span>
       <div style="flex:1;">
         <div style="font-size:14px;font-weight:700;">Завдання без дедлайну</div>
-        <div style="font-size:11px;color:var(--text2);">Натисніть ✏️ щоб встановити дедлайн</div>
+        <div style="font-size:11px;color:var(--text2);">Натисніть <i class="ic-pencil"></i> щоб встановити дедлайн</div>
       </div>
       <button onclick="closeNoDlModal()" style="background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;line-height:1;padding:4px;">✕</button>
     </div>
     <div style="padding:12px;overflow:visible;">
-      <input type="text" id="no-dl-search" placeholder="🔍 Пошук завдання..." oninput="renderNoDlList()" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 13px;color:var(--text);font-size:14px;outline:none;font-family:Inter,sans-serif;box-sizing:border-box;margin-bottom:6px;">
+      <input type="text" id="no-dl-search" placeholder="Пошук завдання…" oninput="renderNoDlList()" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 13px;color:var(--text);font-size:14px;outline:none;font-family:Inter,sans-serif;box-sizing:border-box;margin-bottom:6px;">
       <select id="no-dl-course-select" onchange="_setNoDlCourse(this.value)" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 13px;color:var(--text);font-size:13px;font-family:Inter,sans-serif;outline:none;cursor:pointer;margin-bottom:8px;box-sizing:border-box;">
         <option value="all">Усі курси</option>
       </select>
@@ -790,7 +788,7 @@ function _loadKaTeX() {
 <div id="modal-dl-edit" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:3000;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px);">
   <div style="background:var(--bg2);border:1px solid var(--border);border-radius:16px;width:100%;max-width:400px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.5);">
     <div style="padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;">
-      <span style="font-size:20px;">✏️</span>
+      <span style="font-size:20px;"><i class="ic-pencil"></i></span>
       <div style="flex:1;">
         <div style="font-size:14px;font-weight:700;color:var(--text);">Встановити дедлайн</div>
         <div id="dl-edit-name" style="font-size:11px;color:var(--text2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;"></div>
@@ -799,20 +797,20 @@ function _loadKaTeX() {
     </div>
     <div style="padding:18px;">
       <div style="margin-bottom:14px;">
-        <label style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;display:block;margin-bottom:7px;">📅 Дата</label>
+        <label style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;display:block;margin-bottom:7px;">Дата</label>
         <input type="date" id="dl-edit-date" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;color:var(--text);font-size:15px;outline:none;font-family:Inter,sans-serif;box-sizing:border-box;">
       </div>
       <div style="margin-bottom:18px;">
-        <label style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;display:block;margin-bottom:7px;">🕐 Час (необов'язково)</label>
+        <label style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;display:block;margin-bottom:7px;">Час (необов'язково)</label>
         <input type="time" id="dl-edit-time" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;color:var(--text);font-size:15px;outline:none;font-family:Inter,sans-serif;box-sizing:border-box;">
       </div>
       <div id="dl-edit-original" style="display:none;font-size:11px;color:var(--text2);margin-bottom:14px;padding:8px 12px;background:var(--bg3);border-radius:8px;">
-        📌 Оригінальний дедлайн з Moodle: <span id="dl-edit-orig-val" style="color:var(--text);font-weight:600;"></span>
+        Оригінальний дедлайн з Moodle: <span id="dl-edit-orig-val" style="color:var(--text);font-weight:600;"></span>
       </div>
       <div style="display:flex;gap:8px;">
-        <button id="dl-edit-reset-btn" onclick="resetDlOverride()" style="display:none;flex:0 0 auto;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text2);font-size:13px;cursor:pointer;font-family:Inter,sans-serif;">↩ Скинути</button>
+        <button id="dl-edit-reset-btn" onclick="resetDlOverride()" style="display:none;flex:0 0 auto;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text2);font-size:13px;cursor:pointer;font-family:Inter,sans-serif;"><i class="ic-undo-2"></i> Скинути</button>
         <button onclick="closeDlEditModal()" style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px;color:var(--text);font-size:14px;cursor:pointer;font-family:Inter,sans-serif;">Скасувати</button>
-        <button onclick="saveDlOverride()" style="flex:1;background:var(--accent);border:none;border-radius:8px;padding:11px;color:#0a0a0f;font-size:14px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">💾 Зберегти</button>
+        <button onclick="saveDlOverride()" style="flex:1;background:var(--accent);border:none;border-radius:8px;padding:11px;color:#0a0a0f;font-size:14px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Зберегти</button>
       </div>
     </div>
   </div>
@@ -900,7 +898,7 @@ window._authInfo = function() {
 <div id="rating-calc-modal" class="sheet-ov" style="display:none" onclick="if(event.target===this)closeRatingCalc()">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rc-title">
     <div class="sheet-head">
-      <div class="sheet-title" id="rc-title">🧮 Калькулятор рейтингу</div>
+      <div class="sheet-title" id="rc-title">Калькулятор рейтингу</div>
       <button class="sheet-x" type="button" onclick="closeRatingCalc()" aria-label="Закрити">✕</button>
     </div>
     <div id="rating-calc" class="sheet-body"></div>
@@ -911,11 +909,11 @@ window._authInfo = function() {
 <div class="note-editor-overlay" id="note-editor-overlay">
   <div class="note-editor">
     <div class="note-editor-header">
-      <input class="note-title-inp" id="note-title" placeholder="Назва нотатки...">
+      <input class="note-title-inp" id="note-title" placeholder="Назва нотатки…">
       <select class="tb-select" id="note-course-sel" style="font-size:11px;">
         <option value="">Без курсу</option>
       </select>
-      <button class="btn a" onclick="saveNote()">💾 Зберегти</button>
+      <button class="btn a" onclick="saveNote()">Зберегти</button>
       <button class="btn" onclick="closeNoteEditor()">✕</button>
     </div>
     <div class="note-editor-body">
@@ -939,7 +937,7 @@ window._authInfo = function() {
     <div style="position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:max(14px,env(safe-area-inset-top,14px)) 16px 14px;background:linear-gradient(to bottom,rgba(0,0,0,.6),transparent);z-index:2;">
       <div id="lightbox-filename" style="color:rgba(255,255,255,.85);font-size:13px;font-weight:600;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <a id="lightbox-download" href="#" download style="background:rgba(255,255,255,.15);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none;-webkit-tap-highlight-color:transparent;">⬇</a>
+        <a id="lightbox-download" href="#" download style="background:rgba(255,255,255,.15);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none;-webkit-tap-highlight-color:transparent;"><i class="ic-download"></i></a>
         <button id="lightbox-close" style="background:rgba(255,255,255,.2);border:none;color:#fff;width:52px;height:52px;border-radius:50%;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;">✕</button>
       </div>
     </div>
@@ -951,13 +949,13 @@ window._authInfo = function() {
 <div id="modal-custom-theme" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:4000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:16px;padding-top:max(16px,env(safe-area-inset-top,16px));backdrop-filter:blur(6px);" onclick="if(event.target===this)closeCustomTheme()">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:20px;width:100%;max-width:400px;margin:auto;" onclick="event.stopPropagation()">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
-      <div style="font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;">🎨 Своя тема</div>
+      <div style="font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;">Своя тема</div>
       <button onclick="closeCustomTheme()" style="background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;padding:0 4px;min-height:44px;min-width:44px;">✕</button>
     </div>
 
     <!-- Фон -->
     <div style="margin-bottom:16px;">
-      <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">🌑 Фон</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Фон</div>
       <div style="display:flex;align-items:center;gap:10px;">
         <input type="color" id="ct-bg" value="#0a0a18" oninput="ctColorChange()" style="width:52px;height:52px;border:none;border-radius:12px;cursor:pointer;padding:3px;background:var(--bg3);flex-shrink:0;">
         <input type="text" id="ct-bg-hex" maxlength="7" placeholder="#0a0a18" oninput="ctHexChange('bg')" style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-size:15px;font-family:'JetBrains Mono',monospace;outline:none;">
@@ -966,7 +964,7 @@ window._authInfo = function() {
 
     <!-- Акцент -->
     <div style="margin-bottom:16px;">
-      <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">✨ Акцент</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Акцент</div>
       <div style="display:flex;align-items:center;gap:10px;">
         <input type="color" id="ct-ac" value="#f0c040" oninput="ctColorChange()" style="width:52px;height:52px;border:none;border-radius:12px;cursor:pointer;padding:3px;background:var(--bg3);flex-shrink:0;">
         <input type="text" id="ct-ac-hex" maxlength="7" placeholder="#f0c040" oninput="ctHexChange('ac')" style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-size:15px;font-family:'JetBrains Mono',monospace;outline:none;">
@@ -989,12 +987,12 @@ window._authInfo = function() {
     <!-- Пресети -->
     <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Пресети</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:18px;">
-      <button onclick="ctPreset('#0a0a18','#f0c040')" style="background:linear-gradient(135deg,#0a0a18,#f0c04055);border:1px solid #f0c04077;border-radius:10px;padding:10px 4px;color:#f0c040;font-size:12px;cursor:pointer;min-height:44px;">⭐ Золотий</button>
-      <button onclick="ctPreset('#0d0820','#a57fff')" style="background:linear-gradient(135deg,#0d0820,#a57fff55);border:1px solid #a57fff77;border-radius:10px;padding:10px 4px;color:#a57fff;font-size:12px;cursor:pointer;min-height:44px;">🔮 Фіолет</button>
-      <button onclick="ctPreset('#001a10','#00e887')" style="background:linear-gradient(135deg,#001a10,#00e88755);border:1px solid #00e88777;border-radius:10px;padding:10px 4px;color:#00e887;font-size:12px;cursor:pointer;min-height:44px;">🌿 Мінт</button>
-      <button onclick="ctPreset('#180010','#ff4da6')" style="background:linear-gradient(135deg,#180010,#ff4da655);border:1px solid #ff4da677;border-radius:10px;padding:10px 4px;color:#ff4da6;font-size:12px;cursor:pointer;min-height:44px;">🌸 Рожевий</button>
-      <button onclick="ctPreset('#001020','#38bdf8')" style="background:linear-gradient(135deg,#001020,#38bdf855);border:1px solid #38bdf877;border-radius:10px;padding:10px 4px;color:#38bdf8;font-size:12px;cursor:pointer;min-height:44px;">🌊 Блакит</button>
-      <button onclick="ctPreset('#1a0a00','#fb923c')" style="background:linear-gradient(135deg,#1a0a00,#fb923c55);border:1px solid #fb923c77;border-radius:10px;padding:10px 4px;color:#fb923c;font-size:12px;cursor:pointer;min-height:44px;">🔥 Помаранч</button>
+      <button onclick="ctPreset('#0a0a18','#f0c040')" style="background:linear-gradient(135deg,#0a0a18,#f0c04055);border:1px solid #f0c04077;border-radius:10px;padding:10px 4px;color:#f0c040;font-size:12px;cursor:pointer;min-height:44px;">Золотий</button>
+      <button onclick="ctPreset('#0d0820','#a57fff')" style="background:linear-gradient(135deg,#0d0820,#a57fff55);border:1px solid #a57fff77;border-radius:10px;padding:10px 4px;color:#a57fff;font-size:12px;cursor:pointer;min-height:44px;">Фіолет</button>
+      <button onclick="ctPreset('#001a10','#00e887')" style="background:linear-gradient(135deg,#001a10,#00e88755);border:1px solid #00e88777;border-radius:10px;padding:10px 4px;color:#00e887;font-size:12px;cursor:pointer;min-height:44px;">Мінт</button>
+      <button onclick="ctPreset('#180010','#ff4da6')" style="background:linear-gradient(135deg,#180010,#ff4da655);border:1px solid #ff4da677;border-radius:10px;padding:10px 4px;color:#ff4da6;font-size:12px;cursor:pointer;min-height:44px;">Рожевий</button>
+      <button onclick="ctPreset('#001020','#38bdf8')" style="background:linear-gradient(135deg,#001020,#38bdf855);border:1px solid #38bdf877;border-radius:10px;padding:10px 4px;color:#38bdf8;font-size:12px;cursor:pointer;min-height:44px;">Блакит</button>
+      <button onclick="ctPreset('#1a0a00','#fb923c')" style="background:linear-gradient(135deg,#1a0a00,#fb923c55);border:1px solid #fb923c77;border-radius:10px;padding:10px 4px;color:#fb923c;font-size:12px;cursor:pointer;min-height:44px;">Помаранч</button>
     </div>
 
     <button onclick="saveCustomTheme()" style="width:100%;background:var(--accent);color:#000;border:none;border-radius:12px;padding:15px;font-size:15px;font-weight:700;cursor:pointer;min-height:52px;">Застосувати</button>
@@ -1028,7 +1026,7 @@ window._authInfo = function() {
 <div id="modal-gr-edit" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:4000;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);" onclick="if(event.target===this)closeGrEdit()">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;width:100%;max-width:380px;animation:fadeUp .2s ease;" onclick="event.stopPropagation()">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
-      <div id="gre-title" style="font-size:15px;font-weight:700;color:var(--text);">✏️ Оцінка</div>
+      <div id="gre-title" style="font-size:15px;font-weight:700;color:var(--text);">Оцінка</div>
       <button onclick="closeGrEdit()" style="background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;min-width:36px;min-height:36px;">✕</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:11px;">

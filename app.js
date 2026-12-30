@@ -21,16 +21,16 @@ var _offlineMode = false;
 var _guestMode = false;
 var GUEST_RESTRICTED = ['deadlines','courses','grades','files','materials','chat','notes','assistant','notifications','admin'];
 var GUEST_SECTION_INFO = {
-  deadlines: { ico:'⏰', title:'Дедлайни', text:'Тут ви побачите всі актуальні завдання та терміни здачі, підтягнуті прямо з Moodle.' },
-  courses: { ico:'📚', title:'Курси', text:'Список ваших курсів з Moodle з матеріалами та посиланнями на кожен.' },
-  grades: { ico:'🎓', title:'Оцінки', text:'Всі ваші оцінки за курсами, зведені в одну зручну таблицю.' },
-  files: { ico:'📁', title:'Файли', text:'Спільні файли вашої групи — можна завантажувати й ділитися своїми.' },
-  materials: { ico:'📝', title:'Матеріали', text:'Конспекти, шпаргалки та інші матеріали, якими поділилась група.' },
-  chat: { ico:'💬', title:'Чати', text:'Спілкування з групою та факультетом у реальному часі.' },
-  notes: { ico:'✍️', title:'Нотатки', text:'Ваші особисті нотатки — доступні лише вам після входу.' },
-  assistant: { ico:'🤖', title:'Асистент', text:'AI-асистент, який допоможе розібратися з навчальними питаннями.' },
-  notifications: { ico:'🔔', title:'Сповіщення', text:'Сповіщення про нові дедлайни, файли та повідомлення в чатах.' },
-  admin: { ico:'⚙️', title:'Адмін-панель', text:'Керування групами та користувачами — доступно лише адміністраторам.' }
+  deadlines: { ico:'<i class=ic-alarm-clock></i>', title:'Дедлайни', text:'Тут ви побачите всі актуальні завдання та терміни здачі, підтягнуті прямо з Moodle.' },
+  courses: { ico:'<i class=ic-book-open></i>', title:'Курси', text:'Список ваших курсів з Moodle з матеріалами та посиланнями на кожен.' },
+  grades: { ico:'<i class=ic-graduation-cap></i>', title:'Оцінки', text:'Всі ваші оцінки за курсами, зведені в одну зручну таблицю.' },
+  files: { ico:'<i class=ic-folder></i>', title:'Файли', text:'Спільні файли вашої групи — можна завантажувати й ділитися своїми.' },
+  materials: { ico:'<i class=ic-file-text></i>', title:'Матеріали', text:'Конспекти, шпаргалки та інші матеріали, якими поділилась група.' },
+  chat: { ico:'<i class=ic-message-circle></i>', title:'Чати', text:'Спілкування з групою та факультетом у реальному часі.' },
+  notes: { ico:'<i class=ic-notebook-pen></i>', title:'Нотатки', text:'Ваші особисті нотатки — доступні лише вам після входу.' },
+  assistant: { ico:'<i class=ic-bot></i>', title:'Асистент', text:'AI-асистент, який допоможе розібратися з навчальними питаннями.' },
+  notifications: { ico:'<i class=ic-bell></i>', title:'Сповіщення', text:'Сповіщення про нові дедлайни, файли та повідомлення в чатах.' },
+  admin: { ico:'<i class=ic-settings></i>', title:'Адмін-панель', text:'Керування групами та користувачами — доступно лише адміністраторам.' }
 };
 
 // ── XSS PROTECTION ──
@@ -124,7 +124,7 @@ function getGroupCourse(g) {
 }
 
 // ── ROLES ──
-var ROLES = { superadmin:'🔴 Супер-адмін', admin:'🟠 Адмін', moderator:'🟡 Модератор', student:'🟢 Студент' };
+var ROLES = { superadmin:'Супер-адмін', admin:'Адмін', moderator:'Модератор', student:'Студент' };
 var ROLE_COLORS = { superadmin:'#e05050', admin:'#f0a030', moderator:'#f0c040', student:'#40d080' };
 function canAdmin() { return ['superadmin','admin'].includes(userRole); }
 function canMod() { return ['superadmin','admin','moderator'].includes(userRole); }
@@ -147,10 +147,10 @@ var ADMIN_ACTION_LABELS = {
 // Icons make the log skimmable once logins are mixed in with the rarer
 // administrative actions.
 var ADMIN_ACTION_ICONS = {
-  set_role: '🎚', delete_group: '🗑', ban_user: '🚫', unban_user: '✅',
-  delete_message: '🗑', delete_file: '🗑', publish_announcement: '📣',
-  clear_announcement: '📴', login: '🔑', upload_file: '📁',
-  add_material: '📝', create_group: '🏫'
+  set_role: '<i class=ic-sliders-horizontal></i>', delete_group: '<i class=ic-trash-2></i>', ban_user: '<i class=ic-ban></i>', unban_user: '<i class=ic-circle-check></i>',
+  delete_message: '<i class=ic-trash-2></i>', delete_file: '<i class=ic-trash-2></i>', publish_announcement: '<i class=ic-megaphone></i>',
+  clear_announcement: '<i class=ic-bell-off></i>', login: '<i class=ic-log-in></i>', upload_file: '<i class=ic-folder></i>',
+  add_material: '<i class=ic-file-text></i>', create_group: '<i class=ic-school></i>'
 };
 function _rememberedUser(key) {
   try { return localStorage.getItem(key) || ''; } catch(e) { return ''; }
@@ -313,13 +313,13 @@ function enterGuestMode() {
   document.getElementById('uav').textContent = 'Г';
   const urole = document.getElementById('urole');
   if(urole) urole.textContent = 'Гість';
-  document.getElementById('gpill').textContent = '👀 Гостьовий перегляд';
+  document.getElementById('gpill').textContent = 'Гостьовий перегляд';
   const dashSubHome = document.getElementById('dash-sub-home');
   if(dashSubHome) dashSubHome.textContent = 'Перегляд без входу в акаунт';
   const dashSub = document.getElementById('dash-sub');
   if(dashSub) dashSub.textContent = 'Перегляд без входу в акаунт';
   const dashDlHome = document.getElementById('dash-dl-home');
-  if(dashDlHome) dashDlHome.innerHTML = '<div class="empty"><div class="emo">🔒</div><p>Увійдіть, щоб побачити дедлайни</p></div>';
+  if(dashDlHome) dashDlHome.innerHTML = '<div class="empty"><div class="emo"><i class=ic-lock></i></div><p>Увійдіть, щоб побачити дедлайни</p></div>';
   const loginBtn = document.getElementById('guest-login-btn');
   if(loginBtn) loginBtn.style.display = 'inline-flex';
 
@@ -504,7 +504,7 @@ async function showGroupFallback(tok, siteData) {
     // this list only ever held groups that already existed, which left
     // them with nothing to pick and no way forward. The automatic path
     // has always created missing groups; this one can too.
-    sel.innerHTML += '<option value="__new__">➕ Моєї групи немає — створити</option>';
+    sel.innerHTML += '<option value="__new__">Моєї групи немає — створити</option>';
     document.getElementById('lerr').after(sel);
 
     const newBox = document.createElement('div');
@@ -599,7 +599,7 @@ function toggleLoginPassword() {
   btn.classList.toggle('active', show);
   btn.setAttribute('aria-pressed', show ? 'true' : 'false');
   btn.setAttribute('aria-label', show ? 'Сховати пароль' : 'Показати пароль');
-  btn.textContent = show ? '🙈' : '👁';
+  btn.innerHTML = show ? '<i class=ic-eye-off></i>' : '<i class=ic-eye></i>';
   input.focus();
 }
 
@@ -899,7 +899,7 @@ async function _initAppOnce() {
     setTimeout(() => { appScreen.style.cssText = ''; }, 400);
   }, 320);
 
-  document.getElementById('gpill').textContent = '📌 ' + group.name;
+  document.getElementById('gpill').textContent = group.name;
   document.getElementById('files-lbl').textContent = group.name;
   document.getElementById('mats-lbl').textContent = group.name;
 
@@ -1525,7 +1525,7 @@ function _setupDeadlinesToolbar() {
   if(toolbar) {
     var settingsBtn = toolbar.querySelector('button[onclick="toggleDlSettings()"]');
     if(settingsBtn) {
-      settingsBtn.innerHTML = '⚙️ Налаштування';
+      settingsBtn.innerHTML = 'Налаштування';
       settingsBtn.title = 'Налаштування';
     }
   }
@@ -1534,7 +1534,7 @@ function _setupDeadlinesToolbar() {
   if(!settings) return;
 
   var title = settings.firstElementChild;
-  if(title) title.textContent = '⚙️ Налаштування дедлайнів';
+  if(title) title.textContent = 'Налаштування дедлайнів';
 
   if(settings.querySelector('.dl-settings-tools')) return;
 
@@ -2097,7 +2097,7 @@ function _installScheduleUi() {
       scheduleItem = document.createElement('div');
       scheduleItem.className = 'nav-item';
       scheduleItem.dataset.page = 'schedule';
-      scheduleItem.innerHTML = '<span class="ni">🗓</span>Розклад';
+      scheduleItem.innerHTML = '<span class="ni"><i class=ic-calendar-range></i></span>Розклад';
       scheduleItem.onclick = function(){ go('schedule'); };
     }
     // The order used to be a side effect of two insertBefore calls, so it
@@ -2125,7 +2125,7 @@ function _installScheduleUi() {
   page.className = 'page';
   page.id = 'page-schedule';
   page.innerHTML = [
-    '<div class="page-header"><h2>🗓 Розклад</h2><p>Офіційний розклад з сайту універу прямо всередині StudentHub</p></div>',
+    '<div class="page-header"><h2><i class=ic-calendar-range></i> Розклад</h2><p>Офіційний розклад з сайту універу прямо всередині StudentHub</p></div>',
     // Розклад і посилання збираються з чужих сайтів, тож похибки тут
     // неминучі — а помітити їх може лише той, хто знає свої пари.
     '<div class="schedule-bugnote">',
@@ -2163,7 +2163,7 @@ function _installScheduleUi() {
           '<a class="btn social-btn" style="--social-open-width:132px;" href="https://rasp.kart.edu.ua/faculty" target="_blank" rel="noopener" title="Сайт універу"><span class="social-ico">&#8599;</span><span class="social-label">Сайт універу</span></a>',
         '</div>',
       '</div>',
-      '<div id="schedule-results" class="schedule-results"><div class="empty"><div class="emo">🗓</div><p>Натисни «Пошук», щоб підтягнути розклад.</p></div></div>',
+      '<div id="schedule-results" class="schedule-results"><div class="empty"><div class="emo"><i class=ic-calendar-range></i></div><p>Натисни «Пошук», щоб підтягнути розклад.</p></div></div>',
     '</div>',
     // Сесія — під розкладом, а не над ним: тижневий розклад потрібен щодня,
     // а екзамени раз на семестр, тож нагорі вони лише заважали.
@@ -2364,14 +2364,14 @@ async function _loadUnihubSchedule() {
     if(r2.ok) live = await r2.json();
   } catch(e) { console.warn('[unihub] groups request failed:', e && e.message); }
 
-  var openBtn = '<button class="btn a" type="button" onclick="openSafeUrl(UNIHUB_URL)">Відкрити UniHub ↗</button>';
+  var openBtn = '<button class="btn a" type="button" onclick="openSafeUrl(UNIHUB_URL)">Відкрити UniHub <i class=ic-arrow-up-right></i></button>';
   var collectedGroups = (collected && collected.groups) || {};
   var names = Object.keys(collectedGroups);
 
   if(!names.length && !Array.isArray(live)) {
     body.innerHTML =
       '<div class="schedule-fallback-card">' +
-        '<div class="schedule-fallback-emo">🚧</div>' +
+        '<div class="schedule-fallback-emo"><i class=ic-construction></i></div>' +
         '<div class="schedule-fallback-title">Розклад ще не зібрано</div>' +
         '<p class="schedule-fallback-copy">UniHub не віддає розклад як дані, тому його збирають окремо — ' +
         'запуском Actions у репозиторії. Поки що можна відкрити сайт напряму.</p>' +
@@ -2400,14 +2400,14 @@ async function _loadUnihubSchedule() {
         (built ? 'Зібрано ' + escHtml(built) + (collected.year ? ', ' + escHtml(collected.year) : '') + '. ' : '') +
         'Обери групу, щоб побачити пари.</p>' +
       '<div id="unihub-recent" class="unihub-recent"></div>' +
-      '<input class="tb-input" id="unihub-q" placeholder="🔍 Знайти групу…" style="width:100%;margin:10px 0;">' +
+      '<input class="tb-input" id="unihub-q" placeholder="Знайти групу…" style="width:100%;margin:10px 0;">' +
       // Розклад іде одразу під пошуком, а список груп — під ним: коли
       // групу обрано, гортати до пар не треба. Поки нічого не обрано,
       // цей блок порожній і не займає місця, тож вигляд той самий.
       '<div id="unihub-result"></div>' +
       '<div id="unihub-groups" class="unihub-groups"></div>' +
       '<div class="schedule-fallback-actions" style="margin-top:10px;">' + openBtn +
-        '<button class="btn" type="button" onclick="refreshZoomLinks(this)">🎥 Зібрати посилання на Zoom</button>' +
+        '<button class="btn" type="button" onclick="refreshZoomLinks(this)"><i class=ic-video></i> Зібрати посилання на Zoom</button>' +
       '</div>' +
       '<div id="zoom-status" class="unihub-zoom-status"></div>' +
     '</div>';
@@ -2541,7 +2541,7 @@ function _renderUnihubGroup() {
             '<b>' + escHtml(l.num) + '.</b> ' + escHtml(l.subject) +
             (l.kind ? ', <span class="uh-kind" data-kind="' + escHtml(l.kind) + '">' + escHtml(l.kind) + '</span>' : '') +
           '</div>' +
-          (l.teacher ? '<div class="uh-teacher"><span class="uh-ico">👤</span>' + escHtml(l.teacher) + '</div>' : '') +
+          (l.teacher ? '<div class="uh-teacher"><span class="uh-ico"><i class=ic-user></i></span>' + escHtml(l.teacher) + '</div>' : '') +
           '<div class="uh-badges">' +
             (l.time ? '<span class="uh-badge">' + escHtml(l.time) + '</span>' : '') +
             (parity ? '<span class="uh-badge uh-parity" data-parity="' + escHtml(parity) + '">' +
@@ -3108,7 +3108,7 @@ function _courseBtnHtml(lesson) {
   return '<button class="uh-course" type="button" data-cid="' + escHtml(String(c.id)) + '" ' +
     'data-cname="' + escHtml(c.fullname || c.shortname || 'Курс') + '" ' +
     'title="Відкрити курс" ' +
-    'onclick="openCourseContents(this.dataset.cid, null, this.dataset.cname)">📖 Курс</button>';
+    'onclick="openCourseContents(this.dataset.cid, null, this.dataset.cname)"><i class=ic-book-open></i> Курс</button>';
 }
 
 function _zoomForLesson(lesson, groupName) {
@@ -3170,7 +3170,7 @@ function _zoomBadgeHtml(z) {
   if(!z) return '';
   var rows = _zoomInfoRows(z);
   return '<span class="zoom-wrap">' +
-    '<a class="uh-zoom" href="' + escHtml(z.url) + '" target="_blank" rel="noopener">🎥 Zoom</a>' +
+    '<a class="uh-zoom" href="' + escHtml(z.url) + '" target="_blank" rel="noopener"><i class=ic-video></i> Zoom</a>' +
     (rows
       ? '<button class="zoom-i" type="button" title="Ідентифікатор і код" ' +
           'onclick="_toggleZoomInfo(this)">ⓘ</button>' +
@@ -3288,7 +3288,7 @@ function _zoomRenderStatus(showRun) {
 async function refreshZoomLinks(btn) {
   if(!token) { alert('Посилання лежать у твоїх курсах у Moodle — спочатку увійди.'); return; }
   var prev = btn ? btn.innerHTML : '';
-  if(btn) { btn.disabled = true; btn.innerHTML = '⏳ Збираємо…'; }
+  if(btn) { btn.disabled = true; btn.innerHTML = '<i class=ic-loader></i> Збираємо…'; }
   try { await collectZoomLinks(true); }
   finally { if(btn) { btn.disabled = false; btn.innerHTML = prev; } }
 }
@@ -3808,7 +3808,7 @@ function renderUnihubGrades() {
         (_unihubHelper && _unihubAutoOn() ? ' · <span class="uhg-auto">само</span>' : '') +
         (m.average ? ' · середній <b>' + escHtml(m.average) + '</b>' : '') +
         '<div class="uhg-bar-hint">Твої правки позначаються «вручну» й не зникають при оновленні; ↺ повертає число з UniHub. ' +
-        'Семестр ще йде, тож FX тут означає «ще не набрано», а не «не здав».</div>' +
+        'Поки семестр триває, підсумок сірий: FX означає «ще не набрано», а не «не здав».</div>' +
       '</div>' +
       '<button class="btn" type="button" onclick="openUnihubSync(\'grades\')"' + (_unihubHelperState === 'working' ? ' disabled' : '') + '>' +
         (_unihubHelperState === 'working' ? 'Оновлюю…' : 'Синхронізувати') + '</button>' +
@@ -3824,7 +3824,7 @@ function _unihubHelperNote() {
   }
   if(_unihubHelperState === 'login') {
     return '<div class="uhg-note"><div>UniHub просить увійти. Увійди там — оцінки прийдуть сюди самі.</div>' +
-      '<div class="uhs-row"><button class="btn a" type="button" onclick="openUnihubPage()">Увійти в UniHub ↗</button></div></div>';
+      '<div class="uhs-row"><button class="btn a" type="button" onclick="openUnihubPage()">Увійти в UniHub <i class=ic-arrow-up-right></i></button></div></div>';
   }
   return '';
 }
@@ -3947,9 +3947,9 @@ function _unihubSetupHtml() {
         'або натиснеш «Синхронізувати», — і на комп\'ютері, і на телефоні.</p>' +
       '<ol class="uhs-steps">' +
         '<li>Встанови розширення <b>Tampermonkey</b>.' +
-          '<div class="uhs-row"><a class="btn" target="_blank" rel="noopener" href="https://addons.mozilla.org/firefox/addon/tampermonkey/">Відкрити магазин ↗</a></div></li>' +
+          '<div class="uhs-row"><a class="btn" target="_blank" rel="noopener" href="https://addons.mozilla.org/firefox/addon/tampermonkey/">Відкрити магазин <i class=ic-arrow-up-right></i></a></div></li>' +
         '<li>Встанови скрипт і натисни у вікні, що відкриється, «Встановити» (Install).' +
-          '<div class="uhs-row"><a class="btn a" target="_blank" rel="noopener" href="unihub-sync.user.js">Встановити скрипт ↗</a></div></li>' +
+          '<div class="uhs-row"><a class="btn a" target="_blank" rel="noopener" href="unihub-sync.user.js">Встановити скрипт <i class=ic-arrow-up-right></i></a></div></li>' +
         '<li>Онови цю сторінку. Якщо UniHub попросить — увійди в нього.</li>' +
       '</ol>';
   }
@@ -4005,7 +4005,7 @@ function openUnihubSync() {
         '<summary>Без розширення — закладкою, вручну</summary>' +
         '<div class="uhs-install-body">' +
           '<p>Відкрий UniHub і натисни там закладку <b>«→ StudentHub»</b> — на будь-якій сторінці. Натискати треба щоразу, коли хочеш оновити.</p>' +
-          '<div class="uhs-row"><button class="btn" type="button" onclick="openUnihubPage()">Відкрити UniHub ↗</button></div>' +
+          '<div class="uhs-row"><button class="btn" type="button" onclick="openUnihubPage()">Відкрити UniHub <i class=ic-arrow-up-right></i></button></div>' +
           '<p><b>Як поставити на комп\'ютері:</b> перетягни кнопку нижче на панель закладок (Ctrl+Shift+B, якщо панелі не видно).</p>' +
           '<div class="uhs-row"><a class="btn a" id="unihub-bookmarklet" draggable="true">→ StudentHub</a>' +
             '<button class="btn" type="button" onclick="copyUnihubBookmarklet(this)">Скопіювати код</button></div>' +
@@ -4261,7 +4261,7 @@ async function _ensureGroupScheduleSchema(force) {
     _renderGroupScheduleForm(_scheduleGroupSchema);
     return _scheduleGroupSchema;
   } catch(e) {
-    if(host) host.innerHTML = '<div class="empty"><div class="emo">⚠</div><p>Не вдалося завантажити форму розкладу групи.</p></div>';
+    if(host) host.innerHTML = '<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Не вдалося завантажити форму розкладу групи.</p></div>';
     throw e;
   }
 }
@@ -4592,7 +4592,7 @@ function _setScheduleStatus(text, tone) {
 function _showScheduleFallback() {
   var root = document.getElementById('schedule-results');
   if(!root) return;
-  root.innerHTML = '<div class="schedule-fallback-card"><div class="schedule-fallback-emo">⚠</div><div class="schedule-fallback-title">Не вдалося завантажити розклад автоматично</div><p class="schedule-fallback-copy">Сайт розкладу тимчасово не відповів або заблокував кросдоменний запит. Можна відкрити офіційний сайт напряму або спробувати ще раз.</p><div class="schedule-fallback-actions"><button class="btn a" type="button" onclick="openScheduleSource()">Відкрити сайт універу ↗</button><button class="btn" type="button" onclick="loadFacultySchedule(true)">Спробувати ще раз</button></div></div>';
+  root.innerHTML = '<div class="schedule-fallback-card"><div class="schedule-fallback-emo"><i class=ic-triangle-alert></i></div><div class="schedule-fallback-title">Не вдалося завантажити розклад автоматично</div><p class="schedule-fallback-copy">Сайт розкладу тимчасово не відповів або заблокував кросдоменний запит. Можна відкрити офіційний сайт напряму або спробувати ще раз.</p><div class="schedule-fallback-actions"><button class="btn a" type="button" onclick="openScheduleSource()">Відкрити сайт універу <i class=ic-arrow-up-right></i></button><button class="btn" type="button" onclick="loadFacultySchedule(true)">Спробувати ще раз</button></div></div>';
 }
 
 function _sanitizeScheduleHtml(html) {
@@ -4731,7 +4731,7 @@ async function loadFacultySchedule(force) {
     if(!restored) {
       var root = document.getElementById('schedule-results');
       if(root) {
-        root.innerHTML = '<div class="schedule-fallback-card"><div class="schedule-fallback-emo">⚠️</div><div class="schedule-fallback-title">Не вдалося підтягнути розклад автоматично</div><p class="schedule-fallback-copy">Сайт розкладу тимчасово не відповів або заблокував кросдоменний запит. Можна швидко перейти на офіційний сайт або спробувати ще раз.</p><div class="schedule-fallback-actions"><button class="btn a" type="button" onclick="openScheduleSource()">Відкрити сайт універу ↗</button><button class="btn" type="button" onclick="loadFacultySchedule(true)">Спробувати ще раз</button></div></div>';
+        root.innerHTML = '<div class="schedule-fallback-card"><div class="schedule-fallback-emo"><i class=ic-triangle-alert></i></div><div class="schedule-fallback-title">Не вдалося підтягнути розклад автоматично</div><p class="schedule-fallback-copy">Сайт розкладу тимчасово не відповів або заблокував кросдоменний запит. Можна швидко перейти на офіційний сайт або спробувати ще раз.</p><div class="schedule-fallback-actions"><button class="btn a" type="button" onclick="openScheduleSource()">Відкрити сайт універу <i class=ic-arrow-up-right></i></button><button class="btn" type="button" onclick="loadFacultySchedule(true)">Спробувати ще раз</button></div></div>';
       }
       _setScheduleStatus('Сайт розкладу не відповів або заблокував запит. Кешу теж немає.', 'error');
     }
@@ -4874,7 +4874,7 @@ function _showOfflineBanner(msg, mode) {
   var btnAction = mode === 'refresh'
     ? 'onclick="_refreshMoodleToken()"'
     : 'onclick="syncMoodle();this.parentNode.remove()"';
-  banner.innerHTML = '⚡ ' + msg + ' <button ' + btnAction + ' style="background:rgba(0,0,0,.15);border:none;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:11px;font-family:Inter,sans-serif;font-weight:700;">Оновити</button> <button onclick="this.parentNode.remove()" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;margin-left:4px;">✕</button>';
+  banner.innerHTML = msg + ' <button ' + btnAction + ' style="background:rgba(0,0,0,.15);border:none;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:11px;font-family:Inter,sans-serif;font-weight:700;">Оновити</button> <button onclick="this.parentNode.remove()" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;margin-left:4px;">✕</button>';
 }
 
 async function _parseMoodleResponse(r) {
@@ -5010,9 +5010,9 @@ function _ccSanitize(html) {
 }
 
 var _CC_ICO = {
-  resource:'📄', url:'🔗', assign:'📝', quiz:'📊', forum:'💬', folder:'📁',
-  page:'📃', video:'🎥', label:'📌', book:'📘', choice:'🗳', feedback:'📋',
-  glossary:'📖', lesson:'🎓', wiki:'🌐', workshop:'🛠', scorm:'🧩', attendance:'📅'
+  resource:'<i class=ic-file></i>', url:'<i class=ic-link></i>', assign:'<i class=ic-file-text></i>', quiz:'<i class=ic-chart-column></i>', forum:'<i class=ic-message-circle></i>', folder:'<i class=ic-folder></i>',
+  page:'<i class=ic-file></i>', video:'<i class=ic-video></i>', label:'<i class=ic-pin></i>', book:'<i class=ic-book-marked></i>', choice:'<i class=ic-vote></i>', feedback:'<i class=ic-clipboard-list></i>',
+  glossary:'<i class=ic-book-open></i>', lesson:'<i class=ic-graduation-cap></i>', wiki:'<i class=ic-globe></i>', workshop:'<i class=ic-wrench></i>', scorm:'<i class=ic-puzzle></i>', attendance:'<i class=ic-calendar-days></i>'
 };
 
 function _ccDate(ts) {
@@ -5053,14 +5053,14 @@ function _ccModule(m) {
     badges += '<span class="cc-badge cc-done">✓ виконано</span>';
   }
   if(m.availabilityinfo) {
-    badges += '<span class="cc-badge cc-locked">🔒 ' + escHtml(_zoomClean(m.availabilityinfo)) + '</span>';
+    badges += '<span class="cc-badge cc-locked"><i class=ic-lock></i> ' + escHtml(_zoomClean(m.availabilityinfo)) + '</span>';
   }
 
   // Другий і подальші файли — окремими рядками: у теці чи завданні їх
   // буває кілька, і раніше було видно лише перший.
   var extra = files.slice(1).map(function(f){
     return '<a class="cc-file" href="' + escHtml(_moodleFileUrl(f.fileurl)) + '" target="_blank" rel="noopener">' +
-      '📎 ' + escHtml(f.filename || 'файл') +
+      '<i class=ic-paperclip></i> ' + escHtml(f.filename || 'файл') +
       (_ccSize(f.filesize) ? ' <span class="cc-dim">' + escHtml(_ccSize(f.filesize)) + '</span>' : '') + '</a>';
   }).join('');
 
@@ -5069,9 +5069,9 @@ function _ccModule(m) {
   return '<div class="cc-mod">' +
     '<a class="cc-mod-head" href="' + escHtml(link) + '" target="_blank" rel="noopener"' +
       (m.modname === 'quiz' ? ' onclick="return !openQuizLink(this.href)"' : '') + '>' +
-      '<span class="cc-ico">' + (_CC_ICO[m.modname] || '📌') + '</span>' +
+      '<span class="cc-ico">' + (_CC_ICO[m.modname] || '<i class=ic-pin></i>') + '</span>' +
       '<span class="cc-name">' + escHtml(m.name || m.modname) + '</span>' +
-      (m.modname === 'quiz' && token ? '<span class="cc-badge">пройти тут</span>' : '<span class="cc-arrow">↗</span>') +
+      (m.modname === 'quiz' && token ? '<span class="cc-badge">пройти тут</span>' : '<span class="cc-arrow"><i class=ic-arrow-up-right></i></span>') +
     '</a>' +
     (badges ? '<div class="cc-badges">' + badges + '</div>' : '') +
     (desc ? '<div class="cc-desc">' + desc + '</div>' : '') +
@@ -5127,7 +5127,7 @@ async function openCourseContents(courseId, el, nameOverride) {
 
     body.innerHTML = (html || '<div class="empty"><p>Розділів поки немає</p></div>') +
       '<div class="cc-foot"><a class="btn" href="' + escHtml(moodleUrl) +
-        '" target="_blank" rel="noopener">↗ Відкрити курс у Moodle</a></div>';
+        '" target="_blank" rel="noopener"><i class=ic-arrow-up-right></i> Відкрити курс у Moodle</a></div>';
   } catch(e) {
     body.innerHTML = '<div class="empty"><p>Помилка: ' + escHtml(e.message) + '</p></div>';
   }
@@ -5147,7 +5147,7 @@ async function syncMoodle(manual) {
 
   buttons.forEach(function(btn){
     btn.disabled = true;
-    btn.innerHTML = '⏳ Оновлення...';
+    btn.innerHTML = '<i class=ic-loader></i> Оновлення...';
   });
 
   try {
@@ -5285,7 +5285,7 @@ function restoreAllCourses() {
 
 async function loadCourses() {
   document.getElementById('courses-list').innerHTML='<div class="loading"><div class="spinner"></div>Завантаження курсів...</div>';
-  if(!token){ document.getElementById('courses-list').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Немає токену. Вийдіть і увійдіть знову.</p></div>'; return; }
+  if(!token){ document.getElementById('courses-list').innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Немає токену. Вийдіть і увійдіть знову.</p></div>'; return; }
   try {
     const info = await moodleCall('core_webservice_get_site_info');
     if(!info) return;
@@ -5329,7 +5329,7 @@ function filterCourses() {
   const el=document.getElementById('courses-list');
   if(!list.length) {
     const hasHidden = _hiddenCourses.length > 0;
-    el.innerHTML='<div class="empty"><div class="emo">📚</div><p>Курси не знайдено</p>'+(hasHidden?'<button class="btn" onclick="restoreAllCourses()" style="margin-top:10px;">↩ Відновити '+_hiddenCourses.length+' прихованих</button>':'')+'</div>';
+    el.innerHTML='<div class="empty"><div class="emo"><i class=ic-book-open></i></div><p>Курси не знайдено</p>'+(hasHidden?'<button class="btn" onclick="restoreAllCourses()" style="margin-top:10px;"><i class=ic-undo-2></i> Відновити '+_hiddenCourses.length+' прихованих</button>':'')+'</div>';
     return;
   }
   const cls=cvMode==='list'?'course-grid lv':'course-grid';
@@ -5340,15 +5340,14 @@ function filterCourses() {
     // лишається окремою маленькою кнопкою.
     '<div class="course-card" onclick="openCourseContents('+c.id+',this)">' +
     '<button class="hide-course-btn" data-cid="'+escHtml(String(c.id))+'" onclick="hideCourse(this.dataset.cid,event)" title="Сховати курс">✕ Сховати</button>'+
-    '<div class="c-num">№'+(i+1)+'</div>'+
     '<div class="c-name">'+escHtml(c.fullname||c.shortname)+'</div>'+
-    '<div class="c-meta">'+escHtml(c.shortname||'')+'</div>'+
-    '<div style="margin-top:8px;"><button class="btn" style="font-size:10px;padding:4px 9px;min-height:28px;" '+
-      'onclick="event.stopPropagation();openSafeUrl(\'https://do.kart.edu.ua/course/view.php?id='+encodeURIComponent(c.id)+'\')">↗ Moodle</button></div></div>'
+    (c.shortname && String(c.fullname||'').toLowerCase().indexOf(String(c.shortname).toLowerCase())<0 && c.fullname ? '<div class="c-meta">'+escHtml(c.shortname)+'</div>' : '')+
+    '<div style="margin-top:8px;"><button class="btn" style="font-size:11px;padding:4px 9px;min-height:28px;" '+
+      'onclick="event.stopPropagation();openSafeUrl(\'https://do.kart.edu.ua/course/view.php?id='+encodeURIComponent(c.id)+'\')"><i class=ic-arrow-up-right></i> Moodle</button></div></div>'
   ).join('')+'</div>';
 
   if(_hiddenCourses.length > 0) {
-    el.innerHTML += '<div style="margin-top:10px;font-size:11px;color:var(--text2);display:flex;align-items:center;gap:8px;">🙈 Приховано '+_hiddenCourses.length+' курс(ів) <button class="btn" onclick="restoreAllCourses()" style="padding:4px 10px;font-size:10px;">↩ Відновити</button></div>';
+    el.innerHTML += '<div style="margin-top:10px;font-size:11px;color:var(--text2);display:flex;align-items:center;gap:8px;"><i class=ic-eye-off></i> Приховано '+_hiddenCourses.length+' курс(ів) <button class="btn" onclick="restoreAllCourses()" style="padding:4px 10px;font-size:11px;"><i class=ic-undo-2></i> Відновити</button></div>';
   }
   renderCoursesSettings();
 }
@@ -5359,8 +5358,8 @@ async function loadDeadlines() {
   document.getElementById('dl-list').innerHTML='<div class="loading"><div class="spinner"></div>Завантаження з Moodle...</div>';
   document.getElementById('dash-dl').innerHTML='<div class="loading"><div class="spinner"></div>Завантаження...</div>';
   if(!token){
-    document.getElementById('dl-list').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Немає токену Moodle.</p></div>';
-    document.getElementById('dash-dl').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Немає токену</p></div>';
+    document.getElementById('dl-list').innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Немає токену Moodle.</p></div>';
+    document.getElementById('dash-dl').innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Немає токену</p></div>';
     return;
   }
   try {
@@ -5498,8 +5497,8 @@ async function loadDeadlines() {
       }
     } catch(e2) {}
     if(!restored) {
-      document.getElementById('dl-list').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Помилка дедлайнів: ' + escHtml(msg) + '</p></div>';
-      document.getElementById('dash-dl').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Помилка завантаження</p></div>';
+      document.getElementById('dl-list').innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Помилка дедлайнів: ' + escHtml(msg) + '</p></div>';
+      document.getElementById('dash-dl').innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Помилка завантаження</p></div>';
     }
     document.getElementById('s-urgent').textContent='!';
     var sDoneErr = document.getElementById('s-done');
@@ -5732,13 +5731,13 @@ function renderAcadBanner() {
     rows.push('<div class="acad-row' + (live ? ' on' : '') + '"><span aria-hidden="true">' + ico + '</span>' +
       '<b>' + title + '</b><span>' + escHtml(_acadSpan(p)) + (live ? '' : ' · ' + when(p)) + '</span></div>');
   };
-  if(on(mod)) row(true, '📘', 'Зараз модульний тиждень', mod);
-  if(on(ses)) row(true, '🎓', 'Зараз сесія', ses);
-  if(soon(mod)) row(false, '📘', 'Модульний тиждень', mod);
-  if(soon(ses)) row(false, '🎓', 'Сесія', ses);
+  if(on(mod)) row(true, '<i class=ic-book-marked></i>', 'Зараз модульний тиждень', mod);
+  if(on(ses)) row(true, '<i class=ic-graduation-cap></i>', 'Зараз сесія', ses);
+  if(soon(mod)) row(false, '<i class=ic-book-marked></i>', 'Модульний тиждень', mod);
+  if(soon(ses)) row(false, '<i class=ic-graduation-cap></i>', 'Сесія', ses);
   el.innerHTML = rows.length
     ? '<div class="acad-bar"><div class="acad-rows">' + rows.join('') + '</div>' +
-      (plan ? '<a href="' + escHtml(ACAD_SRC) + '" target="_blank" rel="noopener">графік ↗</a>' : '') + '</div>'
+      (plan ? '<a href="' + escHtml(ACAD_SRC) + '" target="_blank" rel="noopener">графік <i class=ic-arrow-up-right></i></a>' : '') + '</div>'
     : '';
 }
 
@@ -5984,14 +5983,14 @@ function _renderCalNotesList(ds) {
   if(!container) return;
   const notes = getCalNotes(ds);
   if(!notes.length) { container.innerHTML = ''; return; }
-  container.innerHTML = '<div style="font-size:10px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">📋 Нотатки цього дня</div>' +
+  container.innerHTML = '<div style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">Нотатки цього дня</div>' +
     notes.map(n => {
       const timeLabel = n.time ? n.time : '—';
       const preview = n.text.length > 60 ? n.text.slice(0,60)+'…' : n.text;
       return '<div class="cal-note-item" onclick="editCalNote(\''+escJs(ds)+'\',\''+escJs(n.id)+'\',event)">' +
         '<div class="cal-note-item-time">'+escHtml(timeLabel)+'</div>' +
         '<div class="cal-note-item-text">'+escHtml(preview)+'</div>' +
-        '<button class="cal-note-item-del" onclick="event.stopPropagation();_deleteCalNoteById(\''+escJs(ds)+'\',\''+escJs(n.id)+'\')" title="Видалити">🗑</button>' +
+        '<button class="cal-note-item-del" onclick="event.stopPropagation();_deleteCalNoteById(\''+escJs(ds)+'\',\''+escJs(n.id)+'\')" title="Видалити"><i class=ic-trash-2></i></button>' +
         '</div>';
     }).join('');
 }
@@ -6002,7 +6001,7 @@ function newCalNote() {
   document.getElementById('cal-note-time').value = '';
   document.getElementById('cal-note-del').style.display = 'none';
   document.getElementById('cal-note-new-btn').style.display = 'none';
-  document.getElementById('cal-note-form-label').textContent = '➕ Нова нотатка';
+  document.getElementById('cal-note-form-label').textContent = 'Нова нотатка';
   document.getElementById('cal-note-inp').focus();
 }
 
@@ -6016,7 +6015,7 @@ function editCalNote(ds, noteId, e) {
   document.getElementById('cal-note-time').value = note.time || '';
   document.getElementById('cal-note-del').style.display = '';
   document.getElementById('cal-note-new-btn').style.display = '';
-  document.getElementById('cal-note-form-label').textContent = '✏️ Редагувати нотатку';
+  document.getElementById('cal-note-form-label').textContent = 'Редагувати нотатку';
 }
 
 function saveCalNote() {
@@ -6095,7 +6094,7 @@ function openCalNoteModal(ds, e, noteId) {
     document.getElementById('cal-note-time').value = '';
     document.getElementById('cal-note-del').style.display = 'none';
     document.getElementById('cal-note-new-btn').style.display = 'none';
-    document.getElementById('cal-note-form-label').textContent = '➕ Нова нотатка';
+    document.getElementById('cal-note-form-label').textContent = 'Нова нотатка';
   }
 
   const modal = document.getElementById('cal-note-modal');
@@ -6180,7 +6179,7 @@ function _buildNoteRows(noteRows, today, now) {
     return `<div class="dl-item" onclick="openCalNoteModal('${escJs(ds)}',event,'${escJs(note.id)}')" style="${isPast?'opacity:.5':''}">
       <div class="dl-dot" style="${dotStyle}flex-shrink:0;"></div>
       <div class="dl-info">
-        <div class="dl-name">✏️ ${escHtml(preview)}</div>
+        <div class="dl-name"><i class=ic-pencil></i> ${escHtml(preview)}</div>
         <div class="dl-course">Нотатка в календарі</div>
       </div>
       <div class="dl-right">
@@ -6191,7 +6190,7 @@ function _buildNoteRows(noteRows, today, now) {
     </div>`;
   }).join('');
   if(!rows.trim()) return '';
-  return `<div style="font-size:10px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px;">📅 Нотатки з календаря</div>
+  return `<div style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px;">Нотатки з календаря</div>
     <div class="dl-list" style="margin-bottom:8px;">${rows}</div>
     <div style="height:1px;background:var(--border);margin-bottom:12px;"></div>`;
 }
@@ -6227,22 +6226,22 @@ function applyDlFilter() {
 }
 
 function renderDl(list, el) {
-  if(!list.length){el.innerHTML='<div class="empty"><div class="emo">🎉</div><p>Дедлайнів не знайдено</p></div>';return;}
+  if(!list.length){el.innerHTML='<div class="empty"><div class="emo"><i class=ic-circle-check></i></div><p>Дедлайнів не знайдено</p></div>';return;}
   const now = Date.now()/1000;
   el.innerHTML='<div class="dl-list">'+list.map(d=>{
     const dc=dlDot(d), dtc=dlDateCls(d);
     const hasUrl=d.url&&d.url!=='#';
     const diff = d.due - now;
     let tag = '';
-    if(d.submitted==='submitted') tag='<span class="tag g">✅ Здано</span>';
-    else if(d.submitted==='draft') tag='<span class="tag y">📝 Чернетка</span>';
+    if(d.submitted==='submitted') tag='<span class="tag g">Здано</span>';
+    else if(d.submitted==='draft') tag='<span class="tag y">Чернетка</span>';
     else if(d.past||d.due<=now) tag='<span class="tag r">Минув</span>';
-    else if(diff < _dlUrgentH*3600) tag='<span class="tag r">🔴 Термін!</span>';
+    else if(diff < _dlUrgentH*3600) tag='<span class="tag r">Термін!</span>';
     else if(diff < 86400*2) { const dueD=new Date(d.due*1000); const todD=new Date(); const isTomorrow=dueD.getDate()===todD.getDate()+1&&dueD.getMonth()===todD.getMonth()&&dueD.getFullYear()===todD.getFullYear(); if(isTomorrow) tag='<span class="tag y">Завтра</span>'; }
     return '<div class="dl-item'+(hasUrl?' click':'')+'"'+
       (hasUrl?' onclick="openSafeUrl(this.dataset.url)" data-url="'+escHtml(d.url)+'"':'')+(d.past||d.due<=now?' style="opacity:.6"':'')+'>'+
       '<div class="dl-dot '+dc+'"></div>'+
-      '<div class="dl-info"><div class="dl-name">'+escHtml(d.name)+(hasUrl?' <span style="opacity:.35;font-size:9px">↗</span>':'')+'</div>'+
+      '<div class="dl-info"><div class="dl-name">'+escHtml(d.name)+(hasUrl?' <span style="opacity:.35;font-size:11px"><i class=ic-arrow-up-right></i></span>':'')+'</div>'+
       '<div class="dl-course">'+escHtml(d.course)+(smartTags ? ' <span class="dl-smart-tags">'+smartTags+'</span>' : '')+'</div></div>'+
       '<div class="dl-right">'+
         '<div class="dl-date '+dtc+'">'+fmtDate(d.due)+'</div>'+
@@ -6272,12 +6271,12 @@ function renderDashDl() {
   }).concat(_getCalendarDeadlineItems())
     .sort((a,b)=>a.due-b.due).slice(0,5);
   if(!top.length && elHome) {
-    var emptyHtmlHome = '<div class="empty"><div class="emo">🎉</div><p>Немає активних дедлайнів!</p></div>';
+    var emptyHtmlHome = '<div class="empty"><div class="emo"><i class=ic-circle-check></i></div><p>Немає активних дедлайнів!</p></div>';
     if(el) el.innerHTML = emptyHtmlHome;
     elHome.innerHTML = emptyHtmlHome;
     return;
   }
-  if(!top.length){el.innerHTML='<div class="empty"><div class="emo">🎉</div><p>Немає активних дедлайнів!</p></div>';return;}
+  if(!top.length){el.innerHTML='<div class="empty"><div class="emo"><i class=ic-circle-check></i></div><p>Немає активних дедлайнів!</p></div>';return;}
   if(el) renderDl(top,el);
   if(elHome) renderDl(top,elHome);
 }
@@ -6506,14 +6505,14 @@ function _grUserTouched(subj){
 // Біля підсумку — ECTS з UniHub, а якщо студент щось змінив і наше число
 // розійшлося з офіційним, — ще й офіційне: щоб було видно, де його
 // власний прогноз, а де те, що стоїть у відомості.
-function _grUhFinalNote(subj, finalGrade){
+function _grUhFinalNote(subj, finalGrade, unfinished){
   if(!_grIsUh(subj)) return '';
   var u = subj._unihub;
   var differs = u.final != null && finalGrade != null && Math.round(u.final) !== Math.round(finalGrade);
   // ECTS належить офіційному числу; коли наше інше — показуємо обидва разом.
   var text = differs ? 'у UniHub ' + u.final + (u.ects ? ' ' + u.ects : '') : (u.ects || '');
   // Сама буква — кольором, як у журналі UniHub.
-  var hue = !differs && /^(A|B|C|D|E|FX|F)$/.test(text) ? {A:'a',B:'b',C:'c',D:'d',E:'d'}[text] || 'f' : '';
+  var hue = !unfinished && !differs && /^(A|B|C|D|E|FX|F)$/.test(text) ? {A:'a',B:'b',C:'c',D:'d',E:'d'}[text] || 'f' : '';
   return text ? ' <span class="gr-uh-note"' + (hue ? ' style="color:var(--gr-' + hue + ')"' : '') + '>' + escHtml(text) + '</span>' : '';
 }
 
@@ -6695,7 +6694,7 @@ function _ratingSummaryHtml(){
     return '<div style="flex:1;min-width:120px;background:var(--bg3);border-radius:12px;padding:10px 12px;">'+
       '<div style="font-size:11px;color:var(--text2);margin-bottom:2px;">'+label+'</div>'+
       '<div style="font-size:18px;font-weight:800;">'+value+'</div>'+
-      (sub?'<div style="font-size:10.5px;color:var(--text2);margin-top:1px;">'+sub+'</div>':'')+
+      (sub?'<div style="font-size:11px;color:var(--text2);margin-top:1px;">'+sub+'</div>':'')+
     '</div>';
   };
   return '<div style="text-align:center;padding:6px 0 16px;">'+
@@ -6707,11 +6706,11 @@ function _ratingSummaryHtml(){
       statCard('Rз · заліки',r.Rz.toFixed(2),r.zalikCount+' предм. × 0.10')+
       statCard('Rгнд · доп. бали',r.Rgnd.toFixed(2),'макс. 9')+
     '</div>'+
-    (r.eligibleForBoost ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--success);margin-bottom:10px;">✅&nbsp;<span>Прохідний рівень для <b>підвищеної стипендії</b> (≥82 без Rгнд, кожен екзамен ≥90, кожен залік ≥75)</span></div>' : '')+
-    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:color-mix(in srgb,var(--warning) 12%,transparent);border:1px solid color-mix(in srgb,var(--warning) 30%,transparent);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
+    (r.eligibleForBoost ? '<div style="display:flex;gap:8px;align-items:flex-start;background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--success);margin-bottom:10px;"><i class=ic-circle-check></i>&nbsp;<span>Прохідний рівень для <b>підвищеної стипендії</b> (≥82 без Rгнд, кожен екзамен ≥90, кожен залік ≥75)</span></div>' : '')+
+    (untyped.length ? '<div style="display:flex;gap:8px;align-items:flex-start;background:color-mix(in srgb,var(--warning) 12%,transparent);border:1px solid color-mix(in srgb,var(--warning) 30%,transparent);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;"><i class=ic-triangle-alert></i>&nbsp;<span>Не обрано тип для <b>'+untyped.length+'</b> предмет(ів) нижче — вони поки не враховані в розрахунку.</span></div>' : '<div style="margin-bottom:14px;"></div>')+
     // Раніше курсову доводилося вписувати вручну; тепер вона приходить сама.
     (_grVisibleSubjects().some(function(s){return _grIsUh(s)&&s._unihub.work;}) && (_grExtraItems||[]).some(function(it){return _grIsWork(it.name);})
-      ? '<div style="background:color-mix(in srgb,var(--warning) 12%,transparent);border:1px solid color-mix(in srgb,var(--warning) 30%,transparent);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;">⚠️ Курсова вже прийшла з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
+      ? '<div style="background:color-mix(in srgb,var(--warning) 12%,transparent);border:1px solid color-mix(in srgb,var(--warning) 30%,transparent);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--warning);margin-bottom:14px;"><i class=ic-triangle-alert></i> Курсова вже прийшла з UniHub, а ще вписана вручну. Якщо це та сама — видали вписану, інакше вона рахується двічі.</div>' : '');
 }
 function renderRatingCalc(){
   var el=document.getElementById('rating-calc');
@@ -6722,7 +6721,7 @@ function renderRatingCalc(){
     var f=document.getElementById(id); return f?[id,f.value]:null;
   }).filter(Boolean);
   if(!_grSubjects.length){
-    el.innerHTML='<div class="empty" style="padding:24px 0;"><div class="emo">🎓</div><p>Спершу завантажте оцінки — тоді зʼявиться калькулятор</p></div>';
+    el.innerHTML='<div class="empty" style="padding:24px 0;"><div class="emo"><i class=ic-graduation-cap></i></div><p>Спершу завантажте оцінки — тоді зʼявиться калькулятор</p></div>';
     return;
   }
   var segBtn=function(sid,type,label,activeColor){
@@ -6753,7 +6752,7 @@ function renderRatingCalc(){
         '<div style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escHtml(s.name)+'">'+escHtml(s.name)+'</div>'+
         '<div style="font-size:15px;font-weight:800;color:'+(fg!=null?_grColor(fg,100):'var(--text2)')+';flex-shrink:0;">'+(fg!=null?fg:'—')+'</div>'+
       '</div>'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;padding:0 12px 8px;font-size:10.5px;color:var(--text2);">'+typeLabel+'</div>'+
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:0 12px 8px;font-size:11px;color:var(--text2);">'+typeLabel+'</div>'+
       '<div style="display:flex;border-top:1px solid rgba(255,255,255,.08);border-radius:0 0 12px 12px;overflow:hidden;">'+
         segBtn(s.id,'exam','Екзамен','var(--accent)')+segBtn(s.id,'zalik','Залік','#4a90d9')+segBtn(s.id,'excluded','Не рахувати','#555')+
       '</div>'+
@@ -6772,8 +6771,8 @@ function renderRatingCalc(){
       return '<div style="display:flex;align-items:center;gap:8px;background:var(--bg3);border-radius:10px;padding:8px 10px;margin-bottom:6px;">'+
         '<div style="flex:1;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escHtml(it.name)+'</div>'+
         '<div style="font-size:13px;font-weight:800;color:'+_grColor(it.grade,100)+';">'+it.grade+'</div>'+
-        '<div style="font-size:10.5px;color:var(--text2);width:56px;">'+(it.type==='exam'?'екзамен':'залік')+'</div>'+
-        '<button onclick="grDeleteExtraItem(\''+escJs(it.id)+'\')" style="background:none;border:none;color:var(--accent2);font-size:14px;cursor:pointer;padding:2px 4px;">🗑</button>'+
+        '<div style="font-size:11px;color:var(--text2);width:56px;">'+(it.type==='exam'?'екзамен':'залік')+'</div>'+
+        '<button onclick="grDeleteExtraItem(\''+escJs(it.id)+'\')" style="background:none;border:none;color:var(--accent2);font-size:14px;cursor:pointer;padding:2px 4px;"><i class=ic-trash-2></i></button>'+
       '</div>';
     }).join('') : '')+
     '<div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">'+
@@ -6819,7 +6818,7 @@ async function loadGrades(force){
   if(!hadCachedGrades) el.innerHTML='<div class="loading"><div class="spinner"></div>Синхронізація з Moodle...</div>';
   try{
     if(!token||!userData.userid){
-      el.innerHTML='<div class="empty"><div class="emo">🔒</div><p>Увійдіть через Moodle</p></div>';
+      el.innerHTML='<div class="empty"><div class="emo"><i class=ic-lock></i></div><p>Увійдіть через Moodle</p></div>';
       return;
     }
     if(!courses.length){
@@ -6876,7 +6875,7 @@ async function loadGrades(force){
     await _grFireSave();
     renderGradesTable();
   }catch(e){
-    el.innerHTML='<div class="empty"><div class="emo">⚠️</div><p>'+escHtml(String(e.message||e))+'</p></div>';
+    el.innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>'+escHtml(String(e.message||e))+'</p></div>';
   }finally{ _grLoading=false; }
 }
 
@@ -6898,7 +6897,7 @@ function renderGradesTable(){
   if(sumEl) sumEl.style.display='none';
 
   if(!list.length){
-    el.innerHTML='<div class="empty"><div class="emo">🎓</div><p>'+(q?'Нічого не знайдено':'Немає оцінок — натисніть 🔄 або ＋')+'</p></div>';
+    el.innerHTML='<div class="empty"><div class="emo"><i class=ic-graduation-cap></i></div><p>'+(q?'Нічого не знайдено':'Немає оцінок — натисніть «Оновити» або ＋')+'</p></div>';
     return;
   }
 
@@ -6962,9 +6961,11 @@ function renderGradesTable(){
     else { headVal=finalGrade; headMax=null; }
 
     var headStr = headVal!=null
-      ? (headMax ? headVal+'<span style="font-size:10px;font-weight:400;color:var(--text2);">/'+headMax+'</span>' : String(headVal))
+      ? (headMax ? headVal+'<span style="font-size:11px;font-weight:400;color:var(--text2);">/'+headMax+'</span>' : String(headVal))
       : '—';
-    var headColor = headMax ? _grColor(headVal,headMax) : (finalMax ? _grColor(headVal,finalMax) : 'var(--text)');
+    // Семестр ще триває: половина балів — це не «незадовільно», тож без червоного.
+    var unfinished = !isManual && !noModules && (m1Final==null || m2Final==null) && !(_grIsUh(subj) && subj._unihub.exam!=null);
+    var headColor = headVal==null || (unfinished && !_grModFilter) ? 'var(--text2)' : headMax ? _grColor(headVal,headMax) : (finalMax ? _grColor(headVal,finalMax) : 'var(--text)');
 
     html+='<div class="gr-card-head">'+
       (_grSelectMode
@@ -6974,14 +6975,14 @@ function renderGradesTable(){
         '<div class="gr-head-score" style="color:'+headColor+';">'+headStr+'</div>'+
         (_grSelectMode ? '' :
           ((_grModFilter===0
-            ? '<button data-sid="'+escHtml(subj.id)+'" onclick="grEditFinal(this.dataset.sid)" title="Редагувати підсумкову" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;opacity:.7;min-height:28px;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7">✏️</button>'
+            ? '<button data-sid="'+escHtml(subj.id)+'" onclick="grEditFinal(this.dataset.sid)" title="Редагувати підсумкову" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;opacity:.7;min-height:28px;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7"><i class=ic-pencil></i></button>'
             : '')+
-          '<button class="gr-del-btn" data-sid="'+escHtml(subj.id)+'" onclick="grDeleteSubj(this.dataset.sid)">🗑</button>'))+
+          '<button class="gr-del-btn" data-sid="'+escHtml(subj.id)+'" onclick="grDeleteSubj(this.dataset.sid)" title="Видалити предмет" aria-label="Видалити предмет"><i class=ic-trash-2></i></button>'))+
       '</div>'+
     '</div>';
 
     // Table: in "Всі" show only module totals and final result
-    html+='<div class="gr-table-wrap"><table class="gr-table" style="width:100%;border-collapse:collapse;">';
+    html+='<div class="gr-table-wrap"><table class="gr-table'+(_grModFilter===0?' sum':'')+'" style="width:100%;border-collapse:collapse;">';
     if(_grModFilter!==0){
       html+='<thead><tr style="background:var(--bg3);">'+
         '<th class="gr-th" style="text-align:left;width:80px;">Тип</th>'+
@@ -7010,36 +7011,36 @@ function renderGradesTable(){
         var isFirst=(ri===0), isLast=(ri===all.length-1);
         html+='<tr class="gr-tr" data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'">'+
           '<td class="gr-td gr-drag-handle" style="color:var(--text2);font-size:11px;cursor:ns-resize;touch-action:none;" onmousedown="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')" ontouchstart="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')">'+
-          '<span style="opacity:.3;font-size:10px;margin-right:3px;">⠿</span>'+(idx===0?'📋 Поточна':'')+'</td>'+
+          '<span style="opacity:.3;font-size:11px;margin-right:3px;">⠿</span>'+(idx===0?'<i class=ic-clipboard-list></i> Поточна':'')+'</td>'+
           '<td class="gr-td" style="color:var(--text);" title="'+escHtml(item.name)+'">'+
           escHtml(item.name)+
-            '<span style="font-size:9px;background:var(--bg3);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--text2);">М'+item.mod+'</span>'+
+            '<span style="font-size:11px;background:var(--bg3);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--text2);">М'+item.mod+'</span>'+
           '</td>'+
           '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(item.grade,item.max)+';">'+Math.round(item.grade)+'</td>'+
           '<td class="gr-td" style="text-align:center;color:var(--text2);">'+(item.max?Math.round(item.max):'—')+'</td>'+
           '<td class="gr-td" style="text-align:center;white-space:nowrap;">'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,-1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isFirst?'.15':'.5')+';">▲</button>'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isLast?'.15':'.5')+';">▼</button>'+
-            '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grEditGrade(this.dataset.sid,+this.dataset.ri)" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;padding:2px 3px;min-height:26px;opacity:.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7">✏️</button>'+
+            '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grEditGrade(this.dataset.sid,+this.dataset.ri)" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;padding:2px 3px;min-height:26px;opacity:.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7"><i class=ic-pencil></i></button>'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grDelGrade(this.dataset.sid,+this.dataset.ri)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:12px;padding:2px 3px;min-height:26px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5">✕</button>'+
           '</td>'+
         '</tr>';
       });
       if(cur.length){
         html+='<tr style="background:var(--bg3);">'+
-          '<td class="gr-td" colspan="2" style="font-size:11px;font-weight:700;color:var(--text2);">Сума поточна '+(curManual?'<span style="font-size:9px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:9px;color:var(--text2);">авто</span>')+'</td>'+
+          '<td class="gr-td" colspan="2" style="font-size:11px;font-weight:700;color:var(--text2);">Сума поточна '+(curManual?'<span style="font-size:11px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:11px;color:var(--text2);">авто</span>')+'</td>'+
           '<td class="gr-td" style="text-align:center;font-weight:800;color:'+_grColor(curFinal||0,curMax)+';">'+(curFinal!=null?Math.round(curFinal):'—')+'</td>'+
           '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(curMax)+'</td>'+
           '<td class="gr-td">'+
-            '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grEditCurrentFinal(this.dataset.sid,+this.dataset.mod)" title="Редагувати суму поточну" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8">✏️</button>'+
-            (curManual?'<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grClearCurrentFinal(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--text2);font-size:10px;cursor:pointer;padding:2px 3px;min-height:28px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5" title="Скинути">↺</button>':'')+
+            '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grEditCurrentFinal(this.dataset.sid,+this.dataset.mod)" title="Редагувати суму поточну" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8"><i class=ic-pencil></i></button>'+
+            (curManual?'<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grClearCurrentFinal(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--text2);font-size:11px;cursor:pointer;padding:2px 3px;min-height:28px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5" title="Скинути">↺</button>':'')+
             '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grAddGrade(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;min-height:26px;padding:0 4px;">＋</button>'+
           '</td>'+
         '</tr>';
       } else {
         html+='<tr><td class="gr-td" colspan="4" style="color:var(--text2);font-size:11px;font-style:italic;">Поточних оцінок немає</td>'+
           '<td class="gr-td">'+
-            '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grEditCurrentFinal(this.dataset.sid,+this.dataset.mod)" title="Редагувати суму поточну" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8">✏️</button>'+
+            '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grEditCurrentFinal(this.dataset.sid,+this.dataset.mod)" title="Редагувати суму поточну" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8"><i class=ic-pencil></i></button>'+
             '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grAddGrade(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;min-height:26px;padding:0 4px;">＋</button>'+
           '</td>'+
         '</tr>';
@@ -7051,23 +7052,23 @@ function renderGradesTable(){
         var isFirst=(ri===0), isLast=(ri===all.length-1);
         html+='<tr class="gr-tr" data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" style="background:rgba(var(--ac-rgb),.04);">'+
           '<td class="gr-td gr-drag-handle" style="color:var(--accent);font-size:11px;font-weight:600;cursor:ns-resize;touch-action:none;" onmousedown="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')" ontouchstart="_grPointerStart(event,\''+escJs(subj.id)+'\','+ri+')">'+
-          '<span style="opacity:.3;font-size:10px;margin-right:3px;">⠿</span>'+(idx===0?'📝 Модульний':'')+'</td>'+
+          '<span style="opacity:.3;font-size:11px;margin-right:3px;">⠿</span>'+(idx===0?'<i class=ic-file-text></i> Модульний':'')+'</td>'+
           '<td class="gr-td" style="color:var(--text);" title="'+escHtml(item.name)+'">'+
           escHtml(item.name)+
-            '<span style="font-size:9px;background:var(--bg3);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--text2);">М'+item.mod+'</span>'+
+            '<span style="font-size:11px;background:var(--bg3);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--text2);">М'+item.mod+'</span>'+
           '</td>'+
           '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(item.grade,item.max)+';">'+Math.round(item.grade)+'</td>'+
           '<td class="gr-td" style="text-align:center;color:var(--text2);">'+(item.max?Math.round(item.max):'—')+'</td>'+
           '<td class="gr-td" style="text-align:center;white-space:nowrap;">'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,-1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isFirst?'.15':'.5')+';">▲</button>'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grMoveItem(this.dataset.sid,+this.dataset.ri,1)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:1px 2px;min-height:22px;opacity:'+(isLast?'.15':'.5')+';">▼</button>'+
-            '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grEditGrade(this.dataset.sid,+this.dataset.ri)" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;padding:2px 3px;min-height:26px;opacity:.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7">✏️</button>'+
+            '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grEditGrade(this.dataset.sid,+this.dataset.ri)" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;padding:2px 3px;min-height:26px;opacity:.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7"><i class=ic-pencil></i></button>'+
             '<button data-sid="'+escHtml(subj.id)+'" data-ri="'+ri+'" onclick="grDelGrade(this.dataset.sid,+this.dataset.ri)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:12px;padding:2px 3px;min-height:26px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5">✕</button>'+
           '</td>'+
         '</tr>';
       });
       if(!mods.length){
-        html+='<tr style="background:rgba(var(--ac-rgb),.04);"><td class="gr-td" colspan="4" style="color:var(--text2);font-size:11px;font-style:italic;">📝 Модульний тест — немає</td>'+
+        html+='<tr style="background:rgba(var(--ac-rgb),.04);"><td class="gr-td" colspan="4" style="color:var(--text2);font-size:11px;font-style:italic;"><i class=ic-file-text></i> Модульний тест — немає</td>'+
           '<td class="gr-td"><button data-sid="'+escHtml(subj.id)+'" data-mod="'+(_grModFilter||1)+'" onclick="grAddGradeMod(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;min-height:26px;padding:0 4px;">＋</button></td>'+
         '</tr>';
       }
@@ -7078,12 +7079,12 @@ function renderGradesTable(){
       // Всі: show M1 sum, M2 sum, then підсумкова = (M1 + M2) / 2
       if(!noModules) html+='<tr style="background:var(--bg3);border-top:1px solid var(--border);">'+
         '<td class="gr-td" colspan="2" style="font-size:11px;color:var(--text2);">Σ Модуль 1</td>'+
-        '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(m1Final==null?0:m1Final,m1Max)+';">'+(m1Final!=null?Math.round(m1Final):'—')+(m1Manual?' <span style="font-size:9px;color:var(--accent);">✎</span>':'')+'</td>'+
+        '<td class="gr-td" style="text-align:center;font-weight:700;color:'+(m1Final==null?'var(--text2)':_grColor(m1Final,m1Max))+';">'+(m1Final!=null?Math.round(m1Final):'—')+(m1Manual?' <span style="font-size:11px;color:var(--accent);">✎</span>':'')+'</td>'+
         '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(m1Max)+'</td>'+
         '<td class="gr-td"></td></tr>';
       if(!noModules) html+='<tr style="background:var(--bg3);">'+
         '<td class="gr-td" colspan="2" style="font-size:11px;color:var(--text2);">Σ Модуль 2</td>'+
-        '<td class="gr-td" style="text-align:center;font-weight:700;color:'+_grColor(m2Final==null?0:m2Final,m2Max)+';">'+(m2Final!=null?Math.round(m2Final):'—')+(m2Manual?' <span style="font-size:9px;color:var(--accent);">✎</span>':'')+'</td>'+
+        '<td class="gr-td" style="text-align:center;font-weight:700;color:'+(m2Final==null?'var(--text2)':_grColor(m2Final,m2Max))+';">'+(m2Final!=null?Math.round(m2Final):'—')+(m2Manual?' <span style="font-size:11px;color:var(--accent);">✎</span>':'')+'</td>'+
         '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(m2Max)+'</td>'+
         '<td class="gr-td"></td></tr>';
       var exam=_grIsUh(subj)&&!subj._unihub.work?subj._unihub.exam:null;
@@ -7094,30 +7095,30 @@ function renderGradesTable(){
         '<td class="gr-td"></td></tr>';
       html+='<tr style="background:var(--bg3);border-top:2px solid var(--border);">'+
         '<td class="gr-td" colspan="2" style="font-size:12px;font-weight:800;color:var(--text);">'+
-          '🏆 Підсумкова '+
+          (unfinished ? 'Поки що ' : 'Підсумкова ')+
           (isManual
-            ? '<span style="font-size:9px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>'
-            : '<span style="font-size:9px;color:var(--text2);">авто</span>')+
+            ? '<span style="font-size:11px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>'
+            : '<span style="font-size:11px;color:var(--text2);">авто</span>')+
         '</td>'+
-        '<td class="gr-td" colspan="2" style="text-align:center;font-size:16px;font-weight:800;color:'+(finalGrade!=null&&finalMax?_grColor(finalGrade,finalMax):(finalGrade!=null?'var(--text)':'var(--text2)'))+';">'+
+        '<td class="gr-td" colspan="2" style="text-align:center;font-size:16px;font-weight:800;color:'+(unfinished?'var(--text2)':finalGrade!=null&&finalMax?_grColor(finalGrade,finalMax):(finalGrade!=null?'var(--text)':'var(--text2)'))+';">'+
           (finalGrade!=null?String(finalGrade):'—')+
-          _grUhFinalNote(subj,finalGrade)+
+          _grUhFinalNote(subj,finalGrade,unfinished)+
         '</td>'+
         '<td class="gr-td">'+
-          '<button data-sid="'+escHtml(subj.id)+'" onclick="grEditFinal(this.dataset.sid)" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8">✏️</button>'+
-          (isManual?'<button data-sid="'+escHtml(subj.id)+'" onclick="grClearFinal(this.dataset.sid)" style="background:none;border:none;color:var(--text2);font-size:10px;cursor:pointer;padding:2px 3px;min-height:28px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5" title="Скинути">↺</button>':'')+
+          '<button data-sid="'+escHtml(subj.id)+'" onclick="grEditFinal(this.dataset.sid)" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8"><i class=ic-pencil></i></button>'+
+          (isManual?'<button data-sid="'+escHtml(subj.id)+'" onclick="grClearFinal(this.dataset.sid)" style="background:none;border:none;color:var(--text2);font-size:11px;cursor:pointer;padding:2px 3px;min-height:28px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5" title="Скинути">↺</button>':'')+
         '</td>'+
       '</tr>';
     } else {
       var ms=_grModFilter===1?m1Final:m2Final, mx=_grModFilter===1?m1Max:m2Max;
       var isModManual=_grModFilter===1?m1Manual:m2Manual;
       html+='<tr style="background:var(--bg3);border-top:2px solid var(--border);">'+
-        '<td class="gr-td" colspan="2" style="font-size:12px;font-weight:800;color:var(--text);">Σ Модуль '+_grModFilter+' '+(isModManual?'<span style="font-size:9px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:9px;color:var(--text2);">авто</span>')+'</td>'+
-        '<td class="gr-td" style="text-align:center;font-size:15px;font-weight:800;color:'+_grColor(ms||0,mx)+';">'+(ms!=null?Math.round(ms):'—')+'</td>'+
+        '<td class="gr-td" colspan="2" style="font-size:12px;font-weight:800;color:var(--text);">Σ Модуль '+_grModFilter+' '+(isModManual?'<span style="font-size:11px;background:rgba(var(--ac-rgb),.2);color:var(--accent);border-radius:3px;padding:1px 5px;">вручну</span>':'<span style="font-size:11px;color:var(--text2);">авто</span>')+'</td>'+
+        '<td class="gr-td" style="text-align:center;font-size:15px;font-weight:800;color:'+(ms==null?'var(--text2)':_grColor(ms,mx))+';">'+(ms!=null?Math.round(ms):'—')+'</td>'+
         '<td class="gr-td" style="text-align:center;color:var(--text2);">'+Math.round(mx)+'</td>'+
         '<td class="gr-td">'+
-          '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+_grModFilter+'" onclick="grEditModuleFinal(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8">✏️</button>'+
-          (isModManual?'<button data-sid="'+escHtml(subj.id)+'" data-mod="'+_grModFilter+'" onclick="grClearModuleFinal(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--text2);font-size:10px;cursor:pointer;padding:2px 3px;min-height:28px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5" title="Скинути">↺</button>':'')+
+          '<button data-sid="'+escHtml(subj.id)+'" data-mod="'+_grModFilter+'" onclick="grEditModuleFinal(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:2px 4px;min-height:28px;opacity:.8;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8"><i class=ic-pencil></i></button>'+
+          (isModManual?'<button data-sid="'+escHtml(subj.id)+'" data-mod="'+_grModFilter+'" onclick="grClearModuleFinal(this.dataset.sid,+this.dataset.mod)" style="background:none;border:none;color:var(--text2);font-size:11px;cursor:pointer;padding:2px 3px;min-height:28px;opacity:.5;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5" title="Скинути">↺</button>':'')+
         '</td>'+
       '</tr>';
     }
@@ -7344,7 +7345,7 @@ function grDelGrade(sid,ri){
 function grAddGrade(sid,modNum){
   _grGrCtx={sid:sid,gi:null,isMod:false};
   var subj=_grFind(sid);
-  document.getElementById('gre-title').textContent='➕ Поточна оцінка';
+  document.getElementById('gre-title').textContent='Поточна оцінка';
   document.getElementById('gre-name').value='';
   document.getElementById('gre-grade').value='';
   document.getElementById('gre-max').value='100';
@@ -7358,7 +7359,7 @@ function grAddGrade(sid,modNum){
 function grAddGradeMod(sid,modNum){
   _grGrCtx={sid:sid,gi:null,isMod:true};
   var subj=_grFind(sid);
-  document.getElementById('gre-title').textContent='➕ Модульний тест';
+  document.getElementById('gre-title').textContent='Модульний тест';
   document.getElementById('gre-name').value='Модульний тест';
   document.getElementById('gre-grade').value='';
   document.getElementById('gre-max').value='40';
@@ -7373,7 +7374,7 @@ function grEditGrade(sid,ri){
   var subj=_grFind(sid); if(!subj) return;
   var item=subj.items[ri]; if(!item) return;
   _grGrCtx={sid:sid,gi:ri,isMod:item.isMod};
-  document.getElementById('gre-title').textContent='✏️ Редагувати оцінку';
+  document.getElementById('gre-title').textContent='Редагувати оцінку';
   document.getElementById('gre-name').value=item.name||'';
   document.getElementById('gre-grade').value=item.grade;
   document.getElementById('gre-max').value=item.max?item.max:(item._unihub?'':100);
@@ -7427,7 +7428,7 @@ function listenFiles() {
     renderDashboardEvents();
     renderWidgetFiles();
     renderAdminStats();
-  },err=>{ document.getElementById('files-list').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Помилка завантаження файлів.</p></div>'; });
+  },err=>{ document.getElementById('files-list').innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Помилка завантаження файлів.</p></div>'; });
   unsubs.push(unsub);
 }
 function handleFileSelect(inp) { Array.from(inp.files).forEach(uploadFile); inp.value=''; }
@@ -7438,7 +7439,7 @@ async function uploadFile(file) {
   if(!isSafeUploadFile(file)){ alert('Цей тип файлу не підтримується. Дозволено: PDF, DOCX, зображення, таблиці, презентації, TXT, ZIP.'); return; }
   if(!window._db){alert('Firebase не готовий');return;}
   const uz=document.getElementById('uz');
-  uz.innerHTML='<div class="ui">⏳</div><p>Завантаження ' + escHtml(file.name) + '...</p>';
+  uz.innerHTML='<div class="ui"><i class=ic-loader></i></div><p>Завантаження ' + escHtml(file.name) + '...</p>';
   const {collection,addDoc}=window._fb;
   const reader=new FileReader();
   reader.onload=async e=>{
@@ -7451,13 +7452,13 @@ async function uploadFile(file) {
       });
       logAdminAction('upload_file', file.name);
     } catch(err){ alert('Помилка завантаження: ' + err.message); }
-    uz.innerHTML='<div class="ui">📤</div><p><strong>Натисніть або перетягніть</strong></p><p style="font-size:10px;margin-top:2px;">до 700КБ</p>';
+    uz.innerHTML='<div class="ui"><i class=ic-upload></i></div><p><strong>Натисніть або перетягніть</strong></p><p style="font-size:11px;margin-top:2px;">до 700КБ</p>';
   };
   reader.readAsDataURL(file);
 }
 function renderFiles(files) {
   const el=document.getElementById('files-list');
-  if(!files.length){el.innerHTML='<div class="empty"><div class="emo">📂</div><p>Файлів ще немає</p></div>';return;}
+  if(!files.length){el.innerHTML='<div class="empty"><div class="emo"><i class=ic-folder-open></i></div><p>Файлів ще немає</p></div>';return;}
   el.innerHTML='<div class="file-list">'+files.map(f=>{
     const ext=(f.name||'').split('.').pop().toLowerCase();
     const ec=ext==='pdf'?'ep':['doc','docx'].includes(ext)?'ed':['xls','xlsx'].includes(ext)?'ex':'eo';
@@ -7467,8 +7468,8 @@ function renderFiles(files) {
       '<div class="file-info"><div class="file-name">'+escHtml(f.name)+'</div>'+
       '<div class="file-meta">'+escHtml(f.uploader||'?')+' • '+new Date(f.createdAt).toLocaleDateString('uk-UA')+' • '+escHtml(sz)+'</div></div>'+
       '<div class="file-actions">'+
-        (f.dataUrl?'<button class="btn a" onclick="dlFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">⬇</button>':'')+
-        (_canRemove(f)?'<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">🗑</button>':'')+
+        (f.dataUrl?'<button class="btn a" onclick="dlFile(this.dataset.id)" data-id="'+escHtml(f.id)+'"><i class=ic-download></i></button>':'')+
+        (_canRemove(f)?'<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'"><i class=ic-trash-2></i></button>':'')+
       '</div></div>';
   }).join('')+'</div>';
 }
@@ -7501,7 +7502,7 @@ function listenMats() {
       ? 'Сесія застаріла або немає прав — спробуйте увійти знову.'
       : 'Перевірте зʼєднання та оновіть сторінку.';
     document.getElementById('mats-list').innerHTML=
-      '<div class="empty"><div class="emo">⚠️</div><p>Не вдалося завантажити матеріали'+
+      '<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Не вдалося завантажити матеріали'+
       (code?' ('+escHtml(code)+')':'')+'</p>'+
       '<p style="font-size:11px;color:var(--text2);margin-top:4px;">'+escHtml(hint)+'</p></div>';
   });
@@ -7515,18 +7516,18 @@ function renderMats(list,q='') {
   // який нічого не дав, повідомлення про порожню теку збиває з пантелику.
   if(!items.length){
     el.innerHTML = q
-      ? '<div class="empty"><div class="emo">🔍</div><p>За запитом нічого не знайдено</p></div>'
-      : '<div class="empty"><div class="emo">📝</div><p>Матеріалів ще немає</p></div>';
+      ? '<div class="empty"><div class="emo"><i class=ic-search></i></div><p>За запитом нічого не знайдено</p></div>'
+      : '<div class="empty"><div class="emo"><i class=ic-file-text></i></div><p>Матеріалів ще немає</p></div>';
     return;
   }
   el.innerHTML='<div class="file-list">'+items.map(m=>
     '<div class="file-item">'+
-    '<div class="file-ext eo">📝</div>'+
+    '<div class="file-ext eo"><i class=ic-file-text></i></div>'+
     '<div class="file-info"><div class="file-name">'+escHtml(m.name||'')+'</div>'+
     '<div class="file-meta">'+escHtml(m.subject||'')+(m.desc?' • '+escHtml(m.desc):'')+'</div></div>'+
     '<div class="file-actions">'+
-      (m.desc&&/^https?:\/\//i.test(m.desc)?'<a href="'+escHtml(m.desc)+'" target="_blank" rel="noopener noreferrer"><button class="btn a">🔗</button></a>':'')+
-      (_canRemove(m)?'<button class="btn d" onclick="rmMat(this.dataset.id)" data-id="'+escHtml(m.id)+'">🗑</button>':'')+
+      (m.desc&&/^https?:\/\//i.test(m.desc)?'<a href="'+escHtml(m.desc)+'" target="_blank" rel="noopener noreferrer"><button class="btn a"><i class=ic-link></i></button></a>':'')+
+      (_canRemove(m)?'<button class="btn d" onclick="rmMat(this.dataset.id)" data-id="'+escHtml(m.id)+'"><i class=ic-trash-2></i></button>':'')+
     '</div></div>'
   ).join('')+'</div>';
 }
@@ -7557,7 +7558,7 @@ async function _doEditGroup(id) {
 function showModal(id) {
   if(id==='add-group') {
     _groupModalMode = 'create'; _groupEditId = null;
-    document.querySelector('#modal-add-group h3').textContent = '🏫 Створити групу';
+    document.querySelector('#modal-add-group h3').textContent = 'Створити групу';
     document.getElementById('group-modal-btn').textContent = 'Створити';
   }
   document.getElementById('modal-'+id).classList.add('show');
@@ -7595,21 +7596,21 @@ async function rmMat(id) {
 // ── CHAT ──
 function setupChatRooms() {
   const rooms=[
-    {id:'group-'+group.id, label:'👥 '+group.name, sub:'Ваша група'},
-    {id:'faculty-'+(group.faculty||'general'), label:'🏛 Факультет', sub:group.faculty||'Загальний'},
-    {id:'university', label:'🎓 Університет', sub:'Всі студенти'},
+    {id:'group-'+group.id, label:group.name||'Група', ico:'users', sub:'Ваша група'},
+    {id:'faculty-'+(group.faculty||'general'), label:'Факультет', ico:'landmark', sub:group.faculty||'Загальний'},
+    {id:'university', label:'Університет', ico:'graduation-cap', sub:'Всі студенти'},
   ];
   const el=document.getElementById('chat-rooms');
   _loadChatDmRooms();
   const baseRooms = rooms.map(function(r){
     return '<div class="chat-room" onclick="openChatRoom(this.dataset.roomid,this.dataset.label)" data-roomid="'+escHtml(r.id)+'" data-label="'+escHtml(r.label)+'">'+
-      escHtml(r.label)+'<div class="chat-room-sub">'+escHtml(r.sub)+'</div></div>';
+      '<i class=ic-'+r.ico+'></i> '+escHtml(r.label)+'<div class="chat-room-sub">'+escHtml(r.sub)+'</div></div>';
   }).join('');
   const dmRooms = _chatDmRooms.length
     ? '<div class="chat-sidebar-divider"></div><div class="chat-sidebar-caption">Особисті</div>' +
       _chatDmRooms.map(function(r){
         return '<div class="chat-room chat-dm-room" onclick="openChatRoom(this.dataset.roomid,this.dataset.label)" data-roomid="'+escHtml(r.id)+'" data-label="'+escHtml(r.label)+'">'+
-          '👤 '+escHtml(r.label)+'<div class="chat-room-sub">'+escHtml(r.sub||'Особисті повідомлення')+'</div></div>';
+          '<i class=ic-user></i> '+escHtml(r.label)+'<div class="chat-room-sub">'+escHtml(r.sub||'Особисті повідомлення')+'</div></div>';
       }).join('')
     : '';
   el.innerHTML =
@@ -7763,7 +7764,7 @@ async function openChatUserModal() {
       if(inp) inp.focus();
     }, 40);
   } catch(e) {
-    list.innerHTML = '<div class="empty"><div class="emo">⚠️</div><p>Не вдалося завантажити користувачів</p></div>';
+    list.innerHTML = '<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Не вдалося завантажити користувачів</p></div>';
   }
 }
 function closeChatUserModal() {
@@ -7780,7 +7781,7 @@ function renderChatUserList(users) {
   const list = document.getElementById('chat-user-list');
   if(!list) return;
   if(!users.length) {
-    list.innerHTML = '<div class="empty"><div class="emo">🔎</div><p>Користувачів не знайдено</p></div>';
+    list.innerHTML = '<div class="empty"><div class="emo"><i class=ic-search></i></div><p>Користувачів не знайдено</p></div>';
     return;
   }
   list.innerHTML = users.map(function(u){
@@ -7821,7 +7822,7 @@ function openChatRoom(roomId, label) {
   chatUnsub=onSnapshot(q,snap=>{
     const msgs=snap.docs.map(d=>_cleanMsg(d.id,d.data())).sort((a,b)=>a.ts-b.ts);
     renderMessages(msgs);
-  }, err=>{ document.getElementById('chat-msgs').innerHTML='<div class="empty"><div class="emo">⚠️</div><p>Помилка завантаження чату</p></div>'; });
+  }, err=>{ document.getElementById('chat-msgs').innerHTML='<div class="empty"><div class="emo"><i class=ic-triangle-alert></i></div><p>Помилка завантаження чату</p></div>'; });
 }
 
 function _highlightMentions(text, myName, myNickname) {
@@ -7979,7 +7980,7 @@ function _startEditMsg(msgId, msgEl) {
   if(bar) {
     bar.style.display = 'flex';
     bar.style.borderLeftColor = 'var(--text2)';
-    document.getElementById('reply-bar-author').textContent = '✏️ Редагування';
+    document.getElementById('reply-bar-author').textContent = 'Редагування';
     document.getElementById('reply-bar-text').textContent = text.slice(0,80);
   }
 }
@@ -8086,13 +8087,13 @@ function _openMsgMenu(cx, cy, msgId, msgEl) {
   sep.className = 'msg-ctx-sep';
   menu.appendChild(sep);
 
-  _ctxItem(menu, '↩️', 'Відповісти', function(){ _closeMsgMenu(); _setReply(msgId, msgEl); });
-  _ctxItem(menu, '📋', 'Копіювати', function(){ _closeMsgMenu(); _copyMsgText(msgId); });
-  if(isMe) _ctxItem(menu, '✏️', 'Редагувати', function(){ _closeMsgMenu(); _startEditMsg(msgId, msgEl); });
+  _ctxItem(menu, '<i class=ic-reply></i>', 'Відповісти', function(){ _closeMsgMenu(); _setReply(msgId, msgEl); });
+  _ctxItem(menu, '<i class=ic-clipboard-list></i>', 'Копіювати', function(){ _closeMsgMenu(); _copyMsgText(msgId); });
+  if(isMe) _ctxItem(menu, '<i class=ic-pencil></i>', 'Редагувати', function(){ _closeMsgMenu(); _startEditMsg(msgId, msgEl); });
   if(typeof canMod==='function' && canMod())
-    _ctxItem(menu, '📌', 'Закріпити', function(){ _closeMsgMenu(); var auth=(msgEl.querySelector('.msg-author')||{}).textContent||(isMe?(userData.fullname||'?'):'?'); pinMessage(msgId, msgText.slice(0,80), auth.trim()); });
+    _ctxItem(menu, '<i class=ic-pin></i>', 'Закріпити', function(){ _closeMsgMenu(); var auth=(msgEl.querySelector('.msg-author')||{}).textContent||(isMe?(userData.fullname||'?'):'?'); pinMessage(msgId, msgText.slice(0,80), auth.trim()); });
   if(isMe || (typeof canMod==='function' && canMod()))
-    _ctxItem(menu, '🗑', 'Видалити', function(){ _closeMsgMenu(); delMsg(msgId); }, true);
+    _ctxItem(menu, '<i class=ic-trash-2></i>', 'Видалити', function(){ _closeMsgMenu(); delMsg(msgId); }, true);
 
   document.body.appendChild(menu);
 
@@ -8134,7 +8135,7 @@ function _showCopyToast() {
     t.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;color:var(--text);z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.3);pointer-events:none;transition:opacity .3s;';
     document.body.appendChild(t);
   }
-  t.textContent = '✅ Скопійовано';
+  t.textContent = 'Скопійовано';
   t.style.opacity = '1';
   clearTimeout(t._timer);
   t._timer = setTimeout(function(){ t.style.opacity = '0'; }, 1500);
@@ -8206,7 +8207,7 @@ function renderMessages(msgs) {
   const el=document.getElementById('chat-msgs');
   _currentRoomMsgsCache = msgs;
   if(!msgs.length){
-    el.innerHTML='<div class="empty"><div class="emo">💬</div><p>Повідомлень ще немає</p></div>';
+    el.innerHTML='<div class="empty"><div class="emo"><i class=ic-message-circle></i></div><p>Повідомлень ще немає</p></div>';
     return;
   }
   var _isDmRoom = String(currentChatRoom||'').indexOf('dm-')===0;
@@ -8232,9 +8233,9 @@ function renderMessages(msgs) {
       : '';
     const msgText = m.text ? _highlightMentions(escHtml(m.text), userData.fullname, userData.nickname) : '';
     const replyHtml = m.replyTo ? '<div class="msg-reply" onclick="event.stopPropagation();_scrollToMsg(\''+escJs(m.replyTo.id||'')+'\')"><b>'+escHtml(m.replyTo.author||'')+'</b> '+escHtml((m.replyTo.text||'').slice(0,60))+'</div>' : '';
-    const editedMark = m.edited ? ' <span class="msg-edited-mark" style="font-size:9px;opacity:.5;font-style:italic">(ред.)</span>' : '';
-    const pinBtn = (canMod()&&m.id) ? '<button class="msg-del" onclick="pinMessage(\''+escJs(m.id)+'\',\''+escJs((m.text||'').slice(0,80))+'\'  ,\''+escJs(m.author||'')+'\');" style="background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.25);color:var(--accent);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0" title="Закріпити">📌</button>' : '';
-    const delBtn = (canDel&&m.id) ? '<button class="msg-del" data-id="'+escHtml(m.id)+'" onclick="delMsg(this.dataset.id)" style="background:rgba(224,80,80,.15);border:1px solid rgba(224,80,80,.3);color:var(--accent2);border-radius:5px;padding:2px 5px;font-size:9px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0">🗑</button>' : '';
+    const editedMark = m.edited ? ' <span class="msg-edited-mark" style="font-size:11px;opacity:.5;font-style:italic">(ред.)</span>' : '';
+    const pinBtn = (canMod()&&m.id) ? '<button class="msg-del" onclick="pinMessage(\''+escJs(m.id)+'\',\''+escJs((m.text||'').slice(0,80))+'\'  ,\''+escJs(m.author||'')+'\');" style="background:rgba(var(--ac-rgb),.12);border:1px solid rgba(var(--ac-rgb),.25);color:var(--accent);border-radius:5px;padding:2px 5px;font-size:11px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0" title="Закріпити"><i class=ic-pin></i></button>' : '';
+    const delBtn = (canDel&&m.id) ? '<button class="msg-del" data-id="'+escHtml(m.id)+'" onclick="delMsg(this.dataset.id)" style="background:rgba(224,80,80,.15);border:1px solid rgba(224,80,80,.3);color:var(--accent2);border-radius:5px;padding:2px 5px;font-size:11px;cursor:pointer;opacity:0;transition:opacity .2s;flex-shrink:0"><i class=ic-trash-2></i></button>' : '';
     var _mid=escHtml(m.id||'');
     var _lpA=_mid?' data-lp="'+_mid+'"':'';
     var readTickHtml = (isMe&&_isDmRoom) ? '<span class="msg-read-tick">✓</span>' : '';
@@ -8324,12 +8325,12 @@ function _notify(title, opts) {
 function _roomLabel(roomId) {
   var id = String(roomId || '');
   if(!id) return 'Чат';
-  if(id === 'university') return '🎓 Університет';
-  if(id.indexOf('group-') === 0) return '👥 ' + ((typeof group !== 'undefined' && group.name) || 'Ваша група');
-  if(id.indexOf('faculty-') === 0) return '🏛 Факультет';
+  if(id === 'university') return 'Університет';
+  if(id.indexOf('group-') === 0) return ((typeof group !== 'undefined' && group.name) || 'Ваша група');
+  if(id.indexOf('faculty-') === 0) return 'Факультет';
   if(id.indexOf('dm-') === 0) {
     var dm = (_chatDmRooms || []).filter(function(r){ return r && r.id === id; })[0];
-    return '👤 ' + ((dm && dm.label) || 'Особистий чат');
+    return ((dm && dm.label) || 'Особистий чат');
   }
   return id;
 }
@@ -8412,8 +8413,8 @@ function _pingNotify(author,text,isDm,roomId){
   // In a DM the room IS the person, so naming it twice reads badly.
   // Anywhere else the room is the whole point of the notification.
   var title = isDm
-    ? ('✉️ '+(author||'Хтось')+' написав(ла) вам')
-    : ('🔔 '+(author||'Хтось')+' згадав вас у ' + room);
+    ? ((author||'Хтось')+' написав(ла) вам')
+    : ((author||'Хтось')+' згадав вас у ' + room);
   var n = _notify(title, {body:text.slice(0,80), tag:'mention_'+Date.now()});
   if(n && roomId) {
     n.onclick = function(){
@@ -8530,7 +8531,7 @@ function _reportListenerFailure(what, err) {
     );
   }
   if(typeof addNotif === 'function') {
-    addNotif('system', '⚠️ Сповіщення не працюють',
+    addNotif('system', 'Сповіщення не працюють',
       'Не вдалося підписатися на ' + what + ' (' + (code || 'помилка') + '). Деталі — у консолі.');
   }
 }
@@ -8952,7 +8953,7 @@ function renderAdminAuditLog(entries) {
       '<span style="flex-shrink:0;font-size:13px;line-height:1.4;">'+ico+'</span>'+
       '<div style="min-width:0;flex:1;">'+
         '<div style="word-break:break-word;"><b>'+escHtml(e.actorName||'?')+'</b> '+escHtml(label)+(e.detail?': '+escHtml(e.detail):'')+'</div>'+
-        '<div style="color:var(--text2);font-size:10px;margin-top:2px;">'+escHtml(time)+'</div>'+
+        '<div style="color:var(--text2);font-size:11px;margin-top:2px;">'+escHtml(time)+'</div>'+
       '</div>'+
     '</div>';
   }).join('');
@@ -8965,15 +8966,15 @@ function renderAdminStats() {
   const filesCount = Array.isArray(cachedFiles) ? cachedFiles.length : 0;
   el.innerHTML =
     '<div class="admin-stat">'+
-      '<div class="admin-stat-label">👥 <span>Користувачів</span></div>'+
+      '<div class="admin-stat-label"><i class=ic-users></i> <span>Користувачів</span></div>'+
       '<div class="admin-stat-value">'+usersCount+'</div>'+
     '</div>'+
     '<div class="admin-stat">'+
-      '<div class="admin-stat-label">🏫 <span>Груп</span></div>'+
+      '<div class="admin-stat-label"><i class=ic-school></i> <span>Груп</span></div>'+
       '<div class="admin-stat-value">'+groupsCount+'</div>'+
     '</div>'+
     '<div class="admin-stat">'+
-      '<div class="admin-stat-label">📁 <span>Файлів</span></div>'+
+      '<div class="admin-stat-label"><i class=ic-folder></i> <span>Файлів</span></div>'+
       '<div class="admin-stat-value">'+filesCount+'</div>'+
     '</div>'+
     _renderAdminGroupBreakdown();
@@ -8990,7 +8991,7 @@ function _renderAdminGroupBreakdown() {
   }).sort(function(a,b){ return b.count - a.count; });
   if(!rows.length) return '';
   return '<div style="grid-column:1/-1;margin-top:4px;">'+
-    '<div style="font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Студентів по групах</div>'+
+    '<div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Студентів по групах</div>'+
     rows.map(function(r){
       return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);">'+
         '<span>'+escHtml(r.name)+'</span><span style="color:var(--text2);">'+r.count+'</span>'+
@@ -9005,8 +9006,8 @@ function renderAdminGroups(groups) {
     '<div class="group-item">'+
     '<div><div class="gname">'+escHtml(g.name)+'</div><div class="gcnt">'+escHtml(g.faculty||'—')+' • Курс '+escHtml(String(getGroupCourse(g)))+'</div></div>'+
     '<div style="display:flex;gap:3px;flex-shrink:0;">'+
-    '<button class="btn" onclick="editGroup(this.dataset.id,this.dataset.name,this.dataset.faculty,this.dataset.course)" data-id="'+escHtml(g.id)+'" data-name="'+escHtml(g.name)+'" data-faculty="'+escHtml(g.faculty||'')+'" data-course="'+escHtml(String(g.course||'1'))+'">✏️</button>'+
-    '<button class="btn d" onclick="delGroup(this.dataset.id)" data-id="'+escHtml(g.id)+'">🗑</button>'+
+    '<button class="btn" onclick="editGroup(this.dataset.id,this.dataset.name,this.dataset.faculty,this.dataset.course)" data-id="'+escHtml(g.id)+'" data-name="'+escHtml(g.name)+'" data-faculty="'+escHtml(g.faculty||'')+'" data-course="'+escHtml(String(g.course||'1'))+'"><i class=ic-pencil></i></button>'+
+    '<button class="btn d" onclick="delGroup(this.dataset.id)" data-id="'+escHtml(g.id)+'"><i class=ic-trash-2></i></button>'+
     '</div></div>'
   ).join('');
 }
@@ -9023,11 +9024,11 @@ function renderAdminUsers(users) {
     return '<div class="user-row">'+
     '<div class="uav" style="background:'+escHtml(ROLE_COLORS[role]||'#8888aa')+'">'+escHtml((u.name||'?')[0].toUpperCase())+'</div>'+
     '<div style="flex:1;min-width:0;"><div class="uname" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(u.name||'?')+(u.nickname?' <span style="color:var(--text2);font-weight:400;">('+escHtml(u.nickname)+')</span>':'')+'</div>'+
-    '<div style="font-size:9px;color:var(--text2);">'+escHtml(u.groupName||'')+(u.banned?' • <span style="color:var(--accent2);font-weight:700;">заблоковано</span>':'')+'</div></div>'+
+    '<div style="font-size:11px;color:var(--text2);">'+escHtml(u.groupName||'')+(u.banned?' • <span style="color:var(--accent2);font-weight:700;">заблоковано</span>':'')+'</div></div>'+
     (canAdmin()?'<select class="role-sel" data-uid="'+escHtml(u.id)+'" onchange="setRole(this.dataset.uid,this.value)">'+
       Object.keys(ROLES).map(r=>'<option value="'+escHtml(r)+'"'+(role===r?' selected':'')+'>'+escHtml(ROLES[r])+'</option>').join('')+
     '</select>':'')+
-    (canAdmin()?'<button class="btn ban-toggle-btn'+(u.banned?' a':' d')+'" style="font-size:11px;" data-uid="'+escHtml(u.id)+'" data-uname="'+escHtml(u.name||'')+'" data-banned="'+(u.banned?'1':'0')+'" onclick="toggleBanUser(this.dataset.uid,this.dataset.uname,this.dataset.banned===\'1\')" title="'+(u.banned?'Розблокувати':'Заблокувати')+'">'+(u.banned?'✅':'🚫')+'</button>':'')+
+    (canAdmin()?'<button class="btn ban-toggle-btn'+(u.banned?' a':' d')+'" style="font-size:11px;" data-uid="'+escHtml(u.id)+'" data-uname="'+escHtml(u.name||'')+'" data-banned="'+(u.banned?'1':'0')+'" onclick="toggleBanUser(this.dataset.uid,this.dataset.uname,this.dataset.banned===\'1\')" title="'+(u.banned?'Розблокувати':'Заблокувати')+'">'+(u.banned?'<i class=ic-circle-check></i>':'<i class=ic-ban></i>')+'</button>':'')+
     '</div>';
   }).join('');
 }
@@ -9091,7 +9092,7 @@ function _showAnnouncementBanner(text, publishedAt) {
     banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9000;background:rgba(240,192,64,.95);color:#0a0a0f;font-size:12px;font-weight:600;padding:calc(env(safe-area-inset-top, 0px) + 7px) 14px 7px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;';
     document.body.prepend(banner);
   }
-  banner.innerHTML = '📢 ' + escHtml(text) + ' <button onclick="_dismissAnnouncementBanner(' + (Number(publishedAt) || 0) + ')" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;margin-left:4px;">✕</button>';
+  banner.innerHTML = '<i class=ic-megaphone></i> ' + escHtml(text) + ' <button onclick="_dismissAnnouncementBanner(' + (Number(publishedAt) || 0) + ')" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;margin-left:4px;">✕</button>';
 }
 function _hideAnnouncementBanner() {
   const banner = document.getElementById('announcement-banner');
@@ -9118,7 +9119,7 @@ async function createGroup() {
 function editGroup(id,name,faculty,course){
   _groupModalMode='edit'; _groupEditId=id;
   document.getElementById('gn').value=name; document.getElementById('gf').value=faculty; document.getElementById('gc').value=course;
-  document.querySelector('#modal-add-group h3').textContent='✏️ Редагувати групу';
+  document.querySelector('#modal-add-group h3').textContent='Редагувати групу';
   document.getElementById('group-modal-btn').textContent='Зберегти';
   document.getElementById('modal-add-group').classList.add('show');
 }
@@ -9160,6 +9161,7 @@ function go(name) {
   }
   showGuestLock(isGuestLocked, name);
   _currentPage = name;
+  setBnav(document.getElementById('bn-' + name) ? name : 'more');
   // Show back arrow instead of hamburger when in chat (mobile)
   const backBtn = document.getElementById('topbar-back');
   const hamburger = document.getElementById('topbar-hamburger');
@@ -9266,12 +9268,12 @@ function openSidebar(){document.getElementById('sidebar').classList.add('open');
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sov').classList.remove('show');}
 
 const THEMES = {
-  dark:      { icon:'🌙', label:'Dark' },
-  light:     { icon:'☀️', label:'Light' },
-  midnight:  { icon:'🔮', label:'Midnight' },
-  violet:    { icon:'💜', label:'Violet' },
-  forest:    { icon:'🌿', label:'Forest' },
-  custom:    { icon:'🎨', label:'Своя' },
+  dark:      { icon:'<i class=ic-moon></i>', label:'Темна' },
+  light:     { icon:'<i class=ic-sun></i>', label:'Світла' },
+  midnight:  { icon:'<i class=ic-moon-star></i>', label:'Північ' },
+  violet:    { icon:'<i class=ic-gem></i>', label:'Фіолетова' },
+  forest:    { icon:'<i class=ic-leaf></i>', label:'Ліс' },
+  custom:    { icon:'<i class=ic-palette></i>', label:'Своя' },
 };
 
 function setTheme(t) {
@@ -9302,11 +9304,11 @@ function toggleTheme() {
 }
 
 function updateThemeIcon(t) {
-  const icon = THEMES[t]?.icon || '🌙';
+  const icon = THEMES[t]?.icon || '<i class=ic-moon></i>';
   const b1 = document.getElementById('theme-btn');
   const b2 = document.getElementById('theme-btn-top');
-  if(b1) b1.textContent = icon;
-  if(b2) b2.textContent = icon;
+  if(b1) b1.innerHTML = icon;
+  if(b2) b2.innerHTML = icon;
 }
 
 
@@ -9403,7 +9405,7 @@ function _applyCustomThemeVars(bg,ac) {
   root.style.setProperty('--ct-border',dark?_mixHex(bg,'#ffffff',.16):_mixHex(bg,'#000000',.16));
   root.style.setProperty('--ct-card',dark?_mixHex(bg,'#ffffff',.02):_mixHex(bg,'#ffffff',.06));
   root.style.setProperty('--ct-text',dark?'#eeeef5':'#14142a');
-  root.style.setProperty('--ct-text2',dark?'#6666a0':'#5858a0');
+  root.style.setProperty('--ct-text2',dark?'#9395b8':'#5858a0');
   root.style.setProperty('--ct-ac',ac);
   var acRgb=_hexToRgbCt(ac);
   root.style.setProperty('--ct-ac-rgb',acRgb.r+','+acRgb.g+','+acRgb.b);
@@ -9491,7 +9493,7 @@ function renderCalendar() {
     nts.forEach(function(un){
       const tpfx=un.time?un.time+' ':'';
       const txt=(tpfx+un.text).length>18?(tpfx+un.text).slice(0,18)+'…':(tpfx+un.text);
-      allItems.push({type:'note',html:'<div class="cal-event cal-ev-note" data-date="'+dateStr+'" data-nid="'+escHtml(un.id)+'" onclick="event.stopPropagation();openCalNoteModal(this.dataset.date,event,this.dataset.nid)" title="'+escHtml(un.text)+'">✏️ '+escHtml(txt)+'</div>'});
+      allItems.push({type:'note',html:'<div class="cal-event cal-ev-note" data-date="'+dateStr+'" data-nid="'+escHtml(un.id)+'" onclick="event.stopPropagation();openCalNoteModal(this.dataset.date,event,this.dataset.nid)" title="'+escHtml(un.text)+'"><i class=ic-pencil></i> '+escHtml(txt)+'</div>'});
     });
     dls.forEach(function(dl){
       const diff=dl.due-nowTs;
@@ -9660,10 +9662,10 @@ function saveNotesToLS(){
 
 function renderNotesList(list){
   const el=document.getElementById('notes-container');
-  if(!list.length){el.innerHTML='<div class="empty" style="width:100%"><div class="emo">✍️</div><p>Нотаток ще немає. Створіть першу!</p></div>';return;}
+  if(!list.length){el.innerHTML='<div class="empty" style="width:100%"><div class="emo"><i class=ic-notebook-pen></i></div><p>Нотаток ще немає. Створіть першу!</p></div>';return;}
   el.innerHTML=list.map(n=>
     '<div class="note-card" onclick="openNote(this.dataset.id)" data-id="'+escHtml(n.id)+'">'+
-    '<button class="btn note-card-del" onclick="event.stopPropagation();deleteNote(this.closest(\'[data-id]\').dataset.id)" style="font-size:10px;padding:3px 6px;">🗑</button>'+
+    '<button class="btn note-card-del" onclick="event.stopPropagation();deleteNote(this.closest(\'[data-id]\').dataset.id)" style="font-size:11px;padding:3px 6px;"><i class=ic-trash-2></i></button>'+
     '<div class="note-card-title">'+escHtml(n.title||'Без назви')+'</div>'+
     '<div class="note-card-preview">'+escHtml((n.content||'').slice(0,200))+'</div>'+
     '<div class="note-card-meta"><span>'+escHtml(n.course||'')+'</span><span>'+new Date(n.updated||n.created).toLocaleDateString('uk-UA')+'</span></div>'+
@@ -10270,7 +10272,7 @@ function _aiSystemPrompt(o){
     o.photo ? '- Студент надіслав фото. Спершу коротко випиши умову так, як ти її прочитав. Чого не розібрати — скажи, не домислюй.' : '',
     '',
     o.web ? 'ІНТЕРНЕТ\n- Знайди відповідь пошуком і спирайся на знайдене, а не на пам\'ять. Наприкінці рядок «Джерела:» з одним-трьома посиланнями виду [назва](адреса), лише тими, які ти справді відкривав. Не знайшлося — так і скажи.'
-          : 'СВІЖІ ДАНІ\n- Інтернету в цій відповіді немає. Про новини, ціни, погоду чи хто зараз обіймає посаду скажи, що перевірити не можеш, і порадь кнопку 🌐 біля поля вводу.',
+          : 'СВІЖІ ДАНІ\n- Інтернету в цій відповіді немає. Про новини, ціни, погоду чи хто зараз обіймає посаду скажи, що перевірити не можеш, і порадь кнопку з глобусом біля поля вводу.',
     o.site ? '\nДАНІ САЙТУ\nЦе справжні дані студента. Відповідай за ними точно, нічого не додавай і не показуй зайвого. Чого тут немає — того ти не бачиш, так і скажи.\n' + o.site : '',
     '\nЗАЛІЗНИЧНІ АКТИ\n' + RAIL_DOC_IDENTITIES,
     o.rail ? 'Нижче дослівні уривки чинних актів. Якщо питання про норми чи правила, відповідай за ними й називай акт і пункт, наприклад «ІСІ, п. 5.4». Якщо уривки питання не покривають, скажи це. Якщо питання не про норми, не зважай на уривки.' + o.rail
@@ -10336,14 +10338,14 @@ async function _aiAsk(token, body, ms){
 
 function _aiErrorText(e, photo){
   var code = e.code || '';
-  if(code === 'login_required') return token ? '🔒 Moodle ще не підтвердив твій вхід. Спробуй за хвилину, а якщо не допоможе — вийди й увійди знову.' : '🔒 ШІ доступний після входу через Moodle.';
-  if(code === 'too_many_requests' || code === 'too_large' || code === 'auth_unavailable') return '⏳ ' + e.message;
-  if(code === 'network') return '📡 Немає зв\'язку з ШІ. Перевір інтернет і спробуй ще раз.';
-  if(code === 'timeout') return '⏳ ШІ думає надто довго. Спробуй ще раз або постав питання коротше.';
-  if(code === 'rate_limit_exceeded') return '⏳ Зараз забагато запитів до ШІ. Спробуй за хвилину.';
-  if(photo) return '📷 Не вдалося розібрати фото. Спробуй ще раз або напиши умову текстом.';
-  if(code === 'too_long') return '⚠️ Відповідь не вмістилася. Розбий питання на частини.';
-  return '⚠️ ШІ зараз не відповідає. Спробуй за хвилину.';
+  if(code === 'login_required') return token ? 'Moodle ще не підтвердив твій вхід. Спробуй за хвилину, а якщо не допоможе — вийди й увійди знову.' : 'ШІ доступний після входу через Moodle.';
+  if(code === 'too_many_requests' || code === 'too_large' || code === 'auth_unavailable') return e.message;
+  if(code === 'network') return 'Немає зв\'язку з ШІ. Перевір інтернет і спробуй ще раз.';
+  if(code === 'timeout') return 'ШІ думає надто довго. Спробуй ще раз або постав питання коротше.';
+  if(code === 'rate_limit_exceeded') return 'Зараз забагато запитів до ШІ. Спробуй за хвилину.';
+  if(photo) return 'Не вдалося розібрати фото. Спробуй ще раз або напиши умову текстом.';
+  if(code === 'too_long') return 'Відповідь не вмістилася. Розбий питання на частини.';
+  return 'ШІ зараз не відповідає. Спробуй за хвилину.';
 }
 
 async function sendAI(){
@@ -10427,7 +10429,7 @@ async function sendAI(){
       return;
     }
     let shown=done.reply;
-    if(web&&!done.web) shown='🌐 *Пошук в інтернеті зараз недоступний, відповідаю без нього.*\n\n'+shown;
+    if(web&&!done.web) shown='*Пошук в інтернеті зараз недоступний, відповідаю без нього.*\n\n'+shown;
     if(done.cut) shown+='\n\n*Відповідь обірвалася. Напиши «продовжуй».*';
     if(newDoc&&o.partial) shown+='\n\n*Документ великий, тож я прочитав лише частину. Питай про конкретні розділи, і я їх знайду.*';
     if(chat===_aiChatId) aiHistory.push(
@@ -10437,7 +10439,7 @@ async function sendAI(){
     finish(shown);
   } catch(e){
     console.error('[ai]',e);
-    finish('⚠️ Щось пішло не так. Спробуй ще раз.');
+    finish('Щось пішло не так. Спробуй ще раз.');
   }
 }
 
@@ -10493,7 +10495,7 @@ function appendAIMsg(side,text,imgSrc,fileLabel){
   div.className='msg '+side;
   const isAI=side==='other';
   const imgHtml=imgSrc?'<img src="'+imgSrc+'" style="max-width:100%;width:auto;max-height:260px;border-radius:8px;display:block;margin-bottom:8px;border:1px solid var(--border);">':'';
-  const fileHtml=fileLabel?'<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;padding:6px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--text2);">📄 '+escHtml(fileLabel)+'</div>':'';
+  const fileHtml=fileLabel?'<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;padding:6px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--text2);"><i class=ic-file></i> '+escHtml(fileLabel)+'</div>':'';
   const content=isAI?renderMarkdown(text):'<p style="margin:0;">'+escHtml(text).replace(/\n/g,'<br>')+'</p>';
   const bubbleClass='msg-bubble ai-bubble'+(isAI?' ai-bubble-assistant':' ai-bubble-user');
   const bubbleStyle=isAI
@@ -10544,9 +10546,9 @@ function markAllRead(){
 function renderNotifs(){
   const el=document.getElementById('notif-list');
   if(!el)return;
-  if(!notifList.length){el.innerHTML='<div class="empty"><div class="emo">🔔</div><p>Немає сповіщень</p></div>';return;}
+  if(!notifList.length){el.innerHTML='<div class="empty"><div class="emo"><i class=ic-bell></i></div><p>Немає сповіщень</p></div>';return;}
   el.innerHTML=notifList.map(n=>{
-    const ico=n.type==='deadline'?'⏰':n.type==='file'?'📁':n.type==='chat'?'💬':'🔔';
+    const ico=n.type==='deadline'?'<i class=ic-alarm-clock></i>':n.type==='file'?'<i class=ic-folder></i>':n.type==='chat'?'<i class=ic-message-circle></i>':'<i class=ic-bell></i>';
     const t=new Date(n.ts).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+' '+new Date(n.ts).toLocaleDateString('uk-UA');
     return'<div class="notif-item'+(n.read?'':' unread')+'" onclick="markNotifRead(this.dataset.id)" data-id="'+escHtml(n.id)+'">'+
       '<div class="notif-ico">'+ico+'</div>'+
@@ -10561,7 +10563,7 @@ function markNotifRead(id){
 async function requestNotifPerms(){
   if(!('Notification' in window)){alert('Браузер не підтримує сповіщення');return;}
   const p=await Notification.requestPermission();
-  if(p==='granted'){alert('Сповіщення увімкнено! ✅');addNotif('system','Сповіщення увімкнено','Ви будете отримувати нагадування про дедлайни');}
+  if(p==='granted'){alert('Сповіщення увімкнено!');addNotif('system','Сповіщення увімкнено','Ви будете отримувати нагадування про дедлайни');}
   else{alert('Доступ до сповіщень відхилено');}
 }
 function scheduleDeadlineNotifs(){
@@ -10574,18 +10576,18 @@ function scheduleDeadlineNotifs(){
       if(!localStorage.getItem(key)){
         const hours=Math.round(diff/3600);
         const msg=hours<=1?'Менше години!':'Через '+hours+' год';
-        addNotif('deadline','⏰ '+d.name,msg+' — '+d.course);
+        addNotif('deadline',d.name,msg+' — '+d.course);
         localStorage.setItem(key,'1');
-        _notify('⏰ '+d.name,{body:msg+'\n'+d.course,tag:'dl_'+d.id,requireInteraction:hours<=2});
+        _notify(d.name,{body:msg+'\n'+d.course,tag:'dl_'+d.id,requireInteraction:hours<=2});
       }
     }
     if(diff>0&&diff<=24*3600){
       const key2='notif_sent_'+d.id+'_24';
       if(!localStorage.getItem(key2)){
         const h2=Math.round(diff/3600);
-        addNotif('deadline','🔴 '+d.name,'Залишилось '+h2+'год! — '+d.course);
+        addNotif('deadline',d.name,'Залишилось '+h2+'год! — '+d.course);
         localStorage.setItem(key2,'1');
-        _notify('🔴 Термін! '+d.name,{body:'Залишилось '+h2+' год!',tag:'dl_urgent_'+d.id,requireInteraction:true});
+        _notify('Термін! '+d.name,{body:'Залишилось '+h2+' год!',tag:'dl_urgent_'+d.id,requireInteraction:true});
       }
     }
   });
@@ -10603,17 +10605,17 @@ function checkFileNotifs(files){
 function renderFilesWithSearch(files,query=''){
   const filtered=query?files.filter(f=>(f.name||'').toLowerCase().includes(query.toLowerCase())):files;
   const el=document.getElementById('files-list');
-  if(!filtered.length){el.innerHTML='<div class="empty"><div class="emo">📂</div><p>'+(query?'Файлів не знайдено':'Файлів ще немає')+'</p></div>';return;}
+  if(!filtered.length){el.innerHTML='<div class="empty"><div class="emo"><i class=ic-folder-open></i></div><p>'+(query?'Файлів не знайдено':'Файлів ще немає')+'</p></div>';return;}
   el.innerHTML='<div class="file-list">'+filtered.map(f=>{
     const ext=(f.name||'').split('.').pop().toLowerCase();
     const ec=ext==='pdf'?'ep':['doc','docx'].includes(ext)?'ed':['xls','xlsx'].includes(ext)?'ex':'eo';
     const sz=f.size>1048576?(f.size/1048576).toFixed(1)+' МБ':Math.round(f.size/1024)+' КБ';
     const isImg=['jpg','jpeg','png','gif','webp'].includes(ext);
-    const previewBtn=isImg&&f.dataUrl?'<button class="btn" onclick="previewFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">👁</button>':'';
+    const previewBtn=isImg&&f.dataUrl?'<button class="btn" onclick="previewFile(this.dataset.id)" data-id="'+escHtml(f.id)+'"><i class=ic-eye></i></button>':'';
     return'<div class="file-item">'+
       (isImg&&f.dataUrl?'<img src="'+escHtml(f.dataUrl)+'" style="width:32px;height:32px;object-fit:cover;border-radius:7px;flex-shrink:0;cursor:pointer;" onclick="previewFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">':'<div class="file-ext '+ec+'">'+escHtml(ext.toUpperCase())+'</div>')+
       '<div class="file-info"><div class="file-name">'+escHtml(f.name)+'</div><div class="file-meta">'+escHtml(f.uploader||'?')+' • '+new Date(f.createdAt).toLocaleDateString('uk-UA')+' • '+escHtml(sz)+'</div></div>'+
-      '<div class="file-actions">'+previewBtn+(f.dataUrl?'<button class="btn a" onclick="dlFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">⬇</button>':'')+(_canRemove(f)?'<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'">🗑</button>':'')+'</div>'+
+      '<div class="file-actions">'+previewBtn+(f.dataUrl?'<button class="btn a" onclick="dlFile(this.dataset.id)" data-id="'+escHtml(f.id)+'"><i class=ic-download></i></button>':'')+(_canRemove(f)?'<button class="btn d" onclick="rmFile(this.dataset.id)" data-id="'+escHtml(f.id)+'"><i class=ic-trash-2></i></button>':'')+'</div>'+
       '</div>';
   }).join('')+'</div>';
 }
@@ -10675,7 +10677,7 @@ function showGuestLock(show, sectionName) {
     const icoEl = document.getElementById('guest-lock-ico');
     const titleEl = document.getElementById('guest-lock-title');
     const textEl = document.getElementById('guest-lock-text');
-    if(icoEl) icoEl.textContent = info ? info.ico : '🔒';
+    if(icoEl) icoEl.innerHTML = info ? info.ico : '<i class=ic-lock></i>';
     if(titleEl) titleEl.textContent = info ? info.title : 'Цей розділ доступний лише студентам';
     if(textEl) textEl.textContent = info ? info.text : 'Увійдіть через Moodle, щоб побачити реальні дані.';
     const content = document.querySelector('.content');
@@ -10781,32 +10783,32 @@ async function _offlineLogin(sgid, reason){
   function buildIndex() {
     const idx = [];
     (courses||[]).forEach(c=>{
-      idx.push({type:'course',icon:'📚',name:c.fullname||c.shortname,sub:c.shortname||'',url:c.viewurl||null,action:()=>{go('courses');setTimeout(()=>{const q=document.getElementById('c-q');if(q){q.value=c.shortname||c.fullname;filterCourses();}},200);}});
+      idx.push({type:'course',icon:'<i class=ic-book-open></i>',name:c.fullname||c.shortname,sub:c.shortname||'',url:c.viewurl||null,action:()=>{go('courses');setTimeout(()=>{const q=document.getElementById('c-q');if(q){q.value=c.shortname||c.fullname;filterCourses();}},200);}});
     });
     (allDl||[]).forEach(d=>{
       if(d.past) return;
       const due = d.due ? new Date(d.due*1000).toLocaleDateString('uk-UA',{day:'numeric',month:'short'}) : '';
-      idx.push({type:'deadline',icon:'⏰',name:d.name,sub:due+(d.course?' · '+d.course:''),url:d.url&&d.url!=='#'?d.url:null,action:()=>{if(d.url&&d.url!=='#')openSafeUrl(d.url);else go('deadlines');}});
+      idx.push({type:'deadline',icon:'<i class=ic-alarm-clock></i>',name:d.name,sub:due+(d.course?' · '+d.course:''),url:d.url&&d.url!=='#'?d.url:null,action:()=>{if(d.url&&d.url!=='#')openSafeUrl(d.url);else go('deadlines');}});
     });
     (notes||[]).forEach(n=>{
-      idx.push({type:'note',icon:'✍️',name:n.title||'Без назви',sub:(n.content||'').slice(0,60),url:null,action:()=>{go('notes');setTimeout(()=>openNote(n.id),200);}});
+      idx.push({type:'note',icon:'<i class=ic-notebook-pen></i>',name:n.title||'Без назви',sub:(n.content||'').slice(0,60),url:null,action:()=>{go('notes');setTimeout(()=>openNote(n.id),200);}});
     });
     (cachedFiles||[]).forEach(f=>{
-      idx.push({type:'file',icon:'📁',name:f.name,sub:f.uploaderName||'',url:f.url||null,action:()=>{if(f.url)openSafeUrl(f.url);else go('files');}});
+      idx.push({type:'file',icon:'<i class=ic-folder></i>',name:f.name,sub:f.uploaderName||'',url:f.url||null,action:()=>{if(f.url)openSafeUrl(f.url);else go('files');}});
     });
     (cachedMats||[]).forEach(m=>{
-      idx.push({type:'material',icon:'📝',name:m.name,sub:m.subject||m.desc||'',url:m.link||null,action:()=>{if(m.link)openSafeUrl(m.link);else go('materials');}});
+      idx.push({type:'material',icon:'<i class=ic-file-text></i>',name:m.name,sub:m.subject||m.desc||'',url:m.link||null,action:()=>{if(m.link)openSafeUrl(m.link);else go('materials');}});
     });
     [
-      {name:'Головна',icon:'🏠',action:()=>go('dashboard')},
-      {name:'Дедлайни',icon:'⏰',action:()=>go('deadlines')},
-      {name:'Курси',icon:'📚',action:()=>go('courses')},
-      {name:'Календар',icon:'📅',action:()=>go('calendar')},
-      {name:'Асистент',icon:'🤖',action:()=>go('assistant')},
-      {name:'Файли',icon:'📁',action:()=>go('files')},
-      {name:'Матеріали',icon:'📝',action:()=>go('materials')},
-      {name:'Нотатки',icon:'✍️',action:()=>go('notes')},
-      {name:'Чат',icon:'💬',action:()=>go('chat')},
+      {name:'Головна',icon:'<i class=ic-house></i>',action:()=>go('dashboard')},
+      {name:'Дедлайни',icon:'<i class=ic-alarm-clock></i>',action:()=>go('deadlines')},
+      {name:'Курси',icon:'<i class=ic-book-open></i>',action:()=>go('courses')},
+      {name:'Календар',icon:'<i class=ic-calendar-days></i>',action:()=>go('calendar')},
+      {name:'Асистент',icon:'<i class=ic-bot></i>',action:()=>go('assistant')},
+      {name:'Файли',icon:'<i class=ic-folder></i>',action:()=>go('files')},
+      {name:'Матеріали',icon:'<i class=ic-file-text></i>',action:()=>go('materials')},
+      {name:'Нотатки',icon:'<i class=ic-notebook-pen></i>',action:()=>go('notes')},
+      {name:'Чат',icon:'<i class=ic-message-circle></i>',action:()=>go('chat')},
     ].forEach(p=>idx.push({type:'page',icon:p.icon,name:p.name,sub:'Сторінка',url:null,action:p.action}));
     return idx;
   }
@@ -10843,14 +10845,14 @@ async function _offlineLogin(sgid, reason){
     items=items.slice(0,12);
     _gsActive=-1;
     if(!items.length){
-      box.innerHTML='<div style="text-align:center;padding:32px 16px;color:var(--text2);font-size:14px;">Нічого не знайдено 🔍</div>';
+      box.innerHTML='<div style="text-align:center;padding:32px 16px;color:var(--text2);font-size:14px;">Нічого не знайдено</div>';
       return;
     }
     let html='';
     let lastType='';
     items.forEach((it,i)=>{
       if(it.type!==lastType){
-        html+=`<div style="font-size:10px;font-weight:700;color:var(--text2);letter-spacing:.6px;text-transform:uppercase;padding:10px 14px 4px;">${TYPE_LABELS[it.type]||it.type}</div>`;
+        html+=`<div style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.6px;text-transform:uppercase;padding:10px 14px 4px;">${TYPE_LABELS[it.type]||it.type}</div>`;
         lastType=it.type;
       }
       html+=`<div class="gs-item" data-idx="${i}" onclick="_gsSelect(${i})" onmouseover="_gsHover(${i})">
@@ -10885,7 +10887,7 @@ async function _offlineLogin(sgid, reason){
     ov.innerHTML=`
       <div id="gs-box" style="width:100%;max-width:580px;background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.5);transform:translateY(-12px);transition:transform .2s;">
         <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);">
-          <span style="font-size:18px;flex-shrink:0;">🔍</span>
+          <span style="font-size:18px;flex-shrink:0;"><i class=ic-search></i></span>
           <input id="gs-inp" placeholder="Пошук по всьому сайту..." autocomplete="off" spellcheck="false"
             style="flex:1;background:none;border:none;outline:none;color:var(--text);font-size:16px;font-family:'Inter',sans-serif;">
           <kbd style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:11px;color:var(--text2);font-family:'JetBrains Mono',monospace;flex-shrink:0;">ESC</kbd>
@@ -10927,7 +10929,7 @@ async function _offlineLogin(sgid, reason){
     .gs-text { flex:1;min-width:0; }
     .gs-name { font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
     .gs-sub { font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px; }
-    .gs-tag { font-size:10px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:2px 6px;flex-shrink:0; }
+    .gs-tag { font-size:11px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:2px 6px;flex-shrink:0; }
   `;
   document.head.appendChild(style);
 })();
@@ -11021,17 +11023,17 @@ function renderDashboardEvents() {
   if(!el) return;
   var items = [];
   (cachedMats || []).slice().sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); }).slice(0,2).forEach(function(m){
-    items.push({ icon:'📝', title:m.title || m.name || 'Матеріал', sub:'Матеріали', time:m.createdAt || 0 });
+    items.push({ icon:'<i class=ic-file-text></i>', title:m.title || m.name || 'Матеріал', sub:'Матеріали', time:m.createdAt || 0 });
   });
   (notes || []).slice().sort(function(a,b){ return (b.updatedAt||b.createdAt||0) - (a.updatedAt||a.createdAt||0); }).slice(0,2).forEach(function(n){
-    items.push({ icon:'✏️', title:n.title || 'Нотатка', sub:'Нотатки', time:n.updatedAt || n.createdAt || 0 });
+    items.push({ icon:'<i class=ic-pencil></i>', title:n.title || 'Нотатка', sub:'Нотатки', time:n.updatedAt || n.createdAt || 0 });
   });
   (cachedFiles || []).slice().sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); }).slice(0,2).forEach(function(f){
-    items.push({ icon:'📁', title:f.name || 'Файл', sub:'Файли', time:f.createdAt || 0 });
+    items.push({ icon:'<i class=ic-folder></i>', title:f.name || 'Файл', sub:'Файли', time:f.createdAt || 0 });
   });
   items.sort(function(a,b){ return (b.time||0) - (a.time||0); });
   if(!items.length) {
-    el.innerHTML = '<div class="empty"><div class="emo">✨</div><p>Поки що без нових подій</p></div>';
+    el.innerHTML = '<div class="empty"><div class="emo"><i class=ic-sparkles></i></div><p>Поки що без нових подій</p></div>';
     return;
   }
   el.innerHTML = '<div class="dash-events-list">' + items.slice(0,5).map(function(item){
@@ -11056,7 +11058,7 @@ function renderWidgetToday() {
     var eff=(typeof _dlOverrides!=='undefined'&&_dlOverrides[String(d.id)]&&_dlOverrides[String(d.id)].due)?_dlOverrides[String(d.id)].due:d.due;
     return {...d,due:eff};
   });
-  if(!items.length){el.innerHTML='<div class="widget-empty">🎉 Сьогодні дедлайнів немає</div>';return;}
+  if(!items.length){el.innerHTML='<div class="widget-empty">Сьогодні дедлайнів немає</div>';return;}
   el.innerHTML=items.slice(0,4).map(function(d){
     var t=new Date(d.due*1000).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
     var diff=d.due-now;
@@ -11082,7 +11084,7 @@ function renderWidgetWeek() {
     var eff=(typeof _dlOverrides!=='undefined'&&_dlOverrides[String(d.id)]&&_dlOverrides[String(d.id)].due)?_dlOverrides[String(d.id)].due:d.due;
     return {...d,due:eff};
   }).slice(0,4);
-  if(!items.length){el.innerHTML='<div class="widget-empty">📭 Дедлайнів на тижні немає</div>';return;}
+  if(!items.length){el.innerHTML='<div class="widget-empty">Дедлайнів на тижні немає</div>';return;}
   el.innerHTML=items.map(function(d){
     var diff=d.due-now;
     var color=diff<urgH*3600?'var(--accent2)':diff<warnD*86400?'var(--warning)':'var(--success)';
@@ -11095,7 +11097,7 @@ function renderWidgetNotes() {
   const el = document.getElementById('w-notes');
   if(!el) return;
   const recent = (notes||[]).slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0)).slice(0,4);
-  if(!recent.length) { el.innerHTML='<div class="widget-empty">✍️ Нотаток ще немає</div>'; return; }
+  if(!recent.length) { el.innerHTML='<div class="widget-empty">Нотаток ще немає</div>'; return; }
   el.innerHTML = recent.map(n => {
     const d = new Date(n.updatedAt||n.createdAt||0).toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
     return `<div class="widget-item" onclick="go('notes');setTimeout(()=>openNote('${escJs(n.id)}'),250)" title="${escHtml(n.title||'Без назви')}">
@@ -11110,7 +11112,7 @@ function renderWidgetFiles() {
   const el = document.getElementById('w-files');
   if(!el) return;
   const recent = (cachedFiles||[]).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,4);
-  if(!recent.length) { el.innerHTML='<div class="widget-empty">📁 Файлів ще немає</div>'; return; }
+  if(!recent.length) { el.innerHTML='<div class="widget-empty">Файлів ще немає</div>'; return; }
   el.innerHTML = recent.map(f => {
     const ext = (f.name||'').split('.').pop().toUpperCase().slice(0,4);
     const extColors = {PDF:'#e05050',DOC:'#4080e0',XLS:'#38d07a',PPT:'#f0a030',ZIP:'#a070e0',PNG:'#60c0f0',JPG:'#60c0f0',MP4:'#f06060'};
@@ -11258,7 +11260,7 @@ function getEffectiveDue(d) {
 // ── Патч renderDl щоб показувати кнопку ✏️ і override-badge ──
 var _origRenderDl = renderDl;
 renderDl = function(list, el) {
-  if(!list.length){el.innerHTML='<div class="empty"><div class="emo">🎉</div><p>Дедлайнів не знайдено</p></div>';return;}
+  if(!list.length){el.innerHTML='<div class="empty"><div class="emo"><i class=ic-circle-check></i></div><p>Дедлайнів не знайдено</p></div>';return;}
   const now = Date.now()/1000;
   el.innerHTML='<div class="dl-list">'+list.map(d=>{
     const sid = String(d.id);
@@ -11290,11 +11292,11 @@ renderDl = function(list, el) {
     const priority = _getDeadlinePriority(sid);
     const isFocused = _isDeadlineFocused(sid);
     let tag = '';
-    if(d.submitted==='submitted') tag='<span class="tag g">✅ Здано</span>';
-    else if(d.submitted==='draft') tag='<span class="tag y">📝 Чернетка</span>';
+    if(d.submitted==='submitted') tag='<span class="tag g">Здано</span>';
+    else if(d.submitted==='draft') tag='<span class="tag y">Чернетка</span>';
     else if(isNoDl) tag='<span class="tag" style="background:var(--bg3);color:var(--text2);">∞ Безстроково</span>';
     else if(isPast) tag='<span class="tag r">Минув</span>';
-    else if(diff < _dlUrgentH*3600) tag='<span class="tag r">🔴 Термін!</span>';
+    else if(diff < _dlUrgentH*3600) tag='<span class="tag r">Термін!</span>';
     else if(diff < 86400*2) {
       const dueD=new Date(effectiveDue*1000); const todD=new Date();
       const isTomorrow=dueD.getDate()===todD.getDate()+1&&dueD.getMonth()===todD.getMonth()&&dueD.getFullYear()===todD.getFullYear();
@@ -11310,7 +11312,7 @@ renderDl = function(list, el) {
 
     // Override-badge
     const ovBadge = ov && ov.due
-      ? '<span title="Дедлайн встановлено вручну" style="font-size:9px;background:rgba(var(--ac-rgb),.18);color:var(--accent);border:1px solid rgba(var(--ac-rgb),.35);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;">✏️ свій</span>'
+      ? '<span title="Дедлайн встановлено вручну" style="font-size:11px;background:rgba(var(--ac-rgb),.18);color:var(--accent);border:1px solid rgba(var(--ac-rgb),.35);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;"><i class=ic-pencil></i> свій</span>'
       : '';
 
     const dateDisplay = ov && ov.due
@@ -11320,18 +11322,20 @@ renderDl = function(list, el) {
     return '<div class="dl-item'+((hasUrl || d._calNote)?' click':'')+'"'+
       rowOnclick+(isPast?' style="opacity:.6"':'')+'>'+
       '<div class="dl-dot '+dotClass+'"></div>'+
-      '<div class="dl-info"><div class="dl-name">'+escHtml(d.name)+ovBadge+(hasUrl?' <span style="opacity:.35;font-size:9px">↗</span>':'')+'</div>'+
+      '<div class="dl-info"><div class="dl-name">'+escHtml(d.name)+ovBadge+(hasUrl?' <span style="opacity:.35;font-size:11px"><i class=ic-arrow-up-right></i></span>':'')+'</div>'+
       '<div class="dl-course">'+escHtml(d.course)+(smartTags ? ' <span class="dl-smart-tags">'+smartTags+'</span>' : '')+'</div></div>'+
+      '<div class="dl-acts'+(isFocused||priority!=='normal'?' set':'')+'">'+
+        '<button class="dl-act'+(isFocused?' on':'')+'" onclick="toggleDlFocusToday(this.dataset.dlid,event)" data-dlid="'+escHtml(sid)+'" title="Фокус на сьогодні" aria-label="Фокус на сьогодні"><i class=ic-star></i></button>'+
+        '<button class="dl-act pr-'+escHtml(priority)+'" onclick="cycleDlPriority(this.dataset.dlid,event)" data-dlid="'+escHtml(sid)+'" title="Змінити пріоритет" aria-label="Змінити пріоритет"><i class=ic-flag></i></button>'+
+        '<button class="dl-act" onclick="event.stopPropagation();openDlEditModal(this.dataset.dlid)" data-dlid="'+escHtml(sid)+'" title="Встановити або змінити дедлайн" aria-label="Змінити дедлайн"><i class=ic-pencil></i></button>'+
+        '<button class="dl-act" onclick="event.stopPropagation();deleteDl(this.dataset.dlid,event)" data-dlid="'+escHtml(sid)+'" title="Приховати" aria-label="Приховати"><i class=ic-x></i></button>'+
+      '</div>'+
       '<div class="dl-right">'+
         '<div class="dl-date '+dateCls+'">'+dateDisplay+'</div>'+
         tag+
-        '<div style="display:flex;gap:3px;margin-top:3px;justify-content:flex-end;">'+
-          '<button onclick="toggleDlFocusToday(this.dataset.dlid,event)" data-dlid="'+escHtml(sid)+'" title="Фокус на сьогодні" style="background:none;border:none;color:'+(isFocused?'var(--accent)':'var(--text2)')+';font-size:13px;cursor:pointer;opacity:'+(isFocused?'1':'.55')+';padding:2px 4px;border-radius:4px;transition:opacity .15s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity='+(isFocused?'1':'.55')+'">★</button>'+
-          '<button onclick="cycleDlPriority(this.dataset.dlid,event)" data-dlid="'+escHtml(sid)+'" title="Змінити пріоритет" style="background:none;border:none;color:'+(priority==='high'?'var(--accent2)':(priority==='low'?'var(--text2)':'var(--warning)'))+';font-size:13px;cursor:pointer;opacity:.8;padding:2px 4px;border-radius:4px;transition:opacity .15s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.8">'+(priority==='high'?'!':(priority==='low'?'↓':'•'))+'</button>'+
-          '<button onclick="event.stopPropagation();openDlEditModal(this.dataset.dlid)" data-dlid="'+escHtml(sid)+'" title="Встановити/змінити дедлайн" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;opacity:.55;padding:2px 4px;border-radius:4px;transition:opacity .15s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.55">✏️</button>'+
-          '<button onclick="event.stopPropagation();deleteDl(this.dataset.dlid,event)" data-dlid="'+escHtml(sid)+'" title="Приховати" style="background:none;border:none;color:var(--text2);font-size:12px;cursor:pointer;opacity:.4;padding:2px 4px;border-radius:4px;transition:opacity .15s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.4">✕</button>'+
-        '</div>'+
-      '</div></div>';
+      '</div>'+
+      '<button class="dl-more" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'open\')" title="Дії" aria-label="Дії"><i class=ic-ellipsis-vertical></i></button>'+
+      '</div>';
   }).join('')+'</div>';
 };
 
@@ -11608,7 +11612,7 @@ function renderNoDlList() {
   if(selectedCourse && selectedCourse !== 'all') items = items.filter(d => d.course === selectedCourse);
 
   if(!items.length) {
-    el.innerHTML = '<div class="empty"><div class="emo">🎉</div><p>Бессрочних завдань не знайдено.<br><span style="font-size:12px;color:var(--text2);">Усі завдання з Moodle мають дедлайни.</span></p></div>';
+    el.innerHTML = '<div class="empty"><div class="emo"><i class=ic-circle-check></i></div><p>Бессрочних завдань не знайдено.<br><span style="font-size:12px;color:var(--text2);">Усі завдання з Moodle мають дедлайни.</span></p></div>';
     return;
   }
 
@@ -11617,9 +11621,9 @@ function renderNoDlList() {
     const ov = _dlOverrides[sid];
     const hasOv = ov && ov.due;
     const badge = hasOv
-      ? '<span style="font-size:9px;background:rgba(56,208,122,.15);color:var(--success);border:1px solid rgba(56,208,122,.3);border-radius:4px;padding:1px 6px;">✅ '+fmtDate(ov.due)+'</span>'
-      : '<span style="font-size:9px;background:var(--bg3);color:var(--text2);border:1px solid var(--border);border-radius:4px;padding:1px 6px;">без дедлайну</span>';
-    const typeIcon = d._type === 'quiz' ? '📋 ' : '📝 ';
+      ? '<span style="font-size:11px;background:rgba(56,208,122,.15);color:var(--success);border:1px solid rgba(56,208,122,.3);border-radius:4px;padding:1px 6px;"><i class=ic-circle-check></i> '+fmtDate(ov.due)+'</span>'
+      : '<span style="font-size:11px;background:var(--bg3);color:var(--text2);border:1px solid var(--border);border-radius:4px;padding:1px 6px;">без дедлайну</span>';
+    const typeIcon = d._type === 'quiz' ? '<i class=ic-clipboard-list></i> ' : '<i class=ic-file-text></i> ';
     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--border);cursor:pointer;" data-url="'+escHtml(d.url||'#')+'" onclick="openSafeUrl(this.dataset.url)">' +
       '<div style="width:8px;height:8px;border-radius:50%;background:'+(hasOv?'var(--success)':'var(--text2)')+';flex-shrink:0;"></div>'+
       '<div style="flex:1;min-width:0;">' +
@@ -11627,7 +11631,7 @@ function renderNoDlList() {
         '<div style="font-size:11px;color:var(--text2);margin-top:2px;">'+escHtml(d.course)+'</div>'+
         '<div style="margin-top:5px;">'+badge+'</div>'+
       '</div>'+
-      '<button onclick="event.stopPropagation();closeNoDlModal();openDlEditModal(\''+escJs(sid)+'\');" title="Встановити дедлайн" style="flex-shrink:0;background:var(--accent);border:none;border-radius:8px;padding:8px 12px;color:#0a0a0f;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">✏️ Дедлайн</button>'+
+      '<button onclick="event.stopPropagation();closeNoDlModal();openDlEditModal(\''+escJs(sid)+'\');" title="Встановити дедлайн" style="flex-shrink:0;background:var(--accent);border:none;border-radius:8px;padding:8px 12px;color:#0a0a0f;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;"><i class=ic-pencil></i> Дедлайн</button>'+
     '</div>';
   }).join('');
 }

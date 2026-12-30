@@ -282,7 +282,7 @@ function buildQuestion(q, readonly) {
     }
     var note = el('div', 'mq-unsup');
     note.appendChild(el('p', '', 'На це питання можна відповісти тільки в Moodle: там є потрібне перетягування або завантаження файлів. Спроба та сама, інші відповіді не зникнуть.'));
-    var a = el('a', 'btn a', 'Відповісти в Moodle ↗');
+    var a = el('a', 'btn a', 'Відповісти в Moodle');
     a.href = attemptUrl(S.page); a.target = '_blank'; a.rel = 'noopener';
     note.appendChild(a);
     box.appendChild(note);
@@ -448,7 +448,7 @@ function loading() {
   S.ui.body.appendChild(l);
 }
 function moodleLink(text, cls) {
-  var a = el('a', 'btn ' + (cls || ''), text || 'Відкрити в Moodle ↗');
+  var a = el('a', 'btn ' + (cls || ''), text || 'Відкрити в Moodle');
   a.href = S.url; a.target = '_blank'; a.rel = 'noopener';
   return a;
 }
@@ -838,7 +838,7 @@ async function showResult(attemptid) {
   if(!S) return;
   clearBody();
   var body = S.ui.body;
-  if(justDone) body.appendChild(el('p', 'mq-done', '✅ Тест здано'));
+  if(justDone) body.appendChild(el('p', 'mq-done', 'Тест здано'));
   if(!r) {
     body.appendChild(el('p', 'mq-msg', (justDone ? 'Результат поки закритий. ' : '') + why));
   } else {

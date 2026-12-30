@@ -33,6 +33,12 @@ service cloud.firestore {
       return myRole() in ['moderator', 'admin', 'superadmin'];
     }
 
+    // Особистий чат зветься dm-<хто>-<з ким>. Бачать його лише ці двоє,
+    // навіть не модератори. Решта кімнат — спільні для студентів.
+    function inRoom(room) {
+      return !room.matches('dm-.*') || request.auth.uid in room.split('-');
+    }
+
     // Групи — читати всім (список потрібен ще до входу).
     // ТИМЧАСОВО (вступна кампанія): створювати може будь-який авторизований.
     match /groups/{groupId} {
@@ -68,14 +74,19 @@ service cloud.firestore {
     // Повідомлення: редагувати й видаляти — автор або модератор.
     // Окремо дозволено будь-кому міняти лише reactions (це і є реакції).
     match /messages/{id} {
-      allow read: if isStudent();
+      allow read: if isStudent()
+                  && (resource.data.uid == request.auth.uid
+                      || resource.data.toUid == request.auth.uid
+                      || inRoom(resource.data.room));
       allow create: if isStudent() && !isBanned()
+                    && inRoom(request.resource.data.room)
                     && request.resource.data.get('uid', '') == request.auth.uid;
       allow update: if isMod()
                     || (isStudent() && resource.data.get('uid', '') == request.auth.uid
                         && request.resource.data.get('uid', '') == request.auth.uid)
-                    || (isStudent() && request.resource.data.diff(resource.data)
-                                          .affectedKeys().hasOnly(['reactions']));
+                    || (isStudent() && inRoom(resource.data.room)
+                        && request.resource.data.diff(resource.data)
+                             .affectedKeys().hasOnly(['reactions']));
       allow delete: if isMod() || (isStudent() && resource.data.get('uid', '') == request.auth.uid);
     }
 
@@ -120,8 +131,8 @@ service cloud.firestore {
 
     // Закріплюють лише модератори
     match /pinned/{id} {
-      allow read: if isStudent();
-      allow write: if isMod();
+      allow read: if isStudent() && inRoom(id);
+      allow write: if isMod() && inRoom(id);
     }
 
     // Журнал дій — дописують усі (входи, модератори), читає адмін.

@@ -7615,6 +7615,7 @@ function _loadChatDmRooms() {
   try {
     var raw = localStorage.getItem('sh_dm_rooms');
     _chatDmRooms = raw ? JSON.parse(raw) : [];
+    if(userData && userData.userid) _chatDmRooms = _chatDmRooms.filter(function(r){ return r && _isMyDm(r.id); });
   } catch(e) { _chatDmRooms = []; }
 }
 function _saveChatDmRooms() {
@@ -7658,6 +7659,12 @@ function _initChatDmRoomsSync() {
 }
 function _dmRoomId(uidA, uidB) {
   return 'dm-' + [String(uidA), String(uidB)].sort().join('-');
+}
+// Чи мій це особистий чат. На спільному комп'ютері в пам'яті браузера
+// може лишитися список іншого акаунта, а база на одну чужу кімнату
+// відмовляє всьому запиту — і зникли б сповіщення з усіх чатів.
+function _isMyDm(roomId) {
+  return String(roomId || '').split('-').slice(1).indexOf(String(userData && userData.userid || '')) !== -1;
 }
 function _dmOtherUid(roomId, myUid) {
   if(!roomId || String(roomId).indexOf('dm-')!==0) return null;
@@ -8402,7 +8409,7 @@ function _clearChatBadge(){
 var _globalMsgUnsub = null;
 function _globalMessageRoomIds() {
   var ids = ['group-'+(group.id||''), 'faculty-'+(group.faculty||'general'), 'university'];
-  (_chatDmRooms||[]).forEach(function(r){ if(r && r.id) ids.push(r.id); });
+  (_chatDmRooms||[]).forEach(function(r){ if(r && r.id && _isMyDm(r.id)) ids.push(r.id); });
   var seen={}, out=[];
   ids.forEach(function(id){ if(id && !seen[id]){ seen[id]=1; out.push(id); } });
   return out.slice(0,30);
